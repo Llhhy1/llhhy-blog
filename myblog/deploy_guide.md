@@ -224,18 +224,19 @@ supervisorctl status
 ### 第 2b 步：gunicorn 并发配置（v3.20.0 起仓库内有权威副本）
 
 仓库根目录有 **`gunicorn_conf.py`**（v3.20.0 起入库）。它**不在部署包里**——
-`package.py` 只收 `myblog/`，所以 `update.sh` 不会覆盖它，日常升级无需关心它；
+`package.py` 只收 `myblog/`，所以 `update.sh` 不会覆盖它 —— 日常升级无需关心它，**但当它在版本间有变更时（如 v5.14.0）必须先手动同步、再跑 `update.sh`**（后者用服务器上的现役配置重启）；
 它的作用是**重建站点时有据可依**（此前这份配置由宝塔生成、从未入库，
 删站/换机器就会丢，而且丢了以后并发能力静默退化、没人会发现）。
 
 **必须知道的三个事实**（都写在那份文件的注释里，这里再强调一遍）：
 
-1. **写的 `sync`，跑的是 `gthread`**：配置里是 `workers = 4, threads = 2,
-   worker_class = 'sync'`，但 **gunicorn 22 只要看到 `threads > 1` 就会自动把
-   worker 升级为 `gthread`**（官方文档原话：*"If you try to use the sync worker
-   type and set the threads setting to more than 1, the gthread worker type will
-   be used instead."*）。启动日志可见 `[INFO] Using worker: gthread`。
-2. **实际并发槽 = `workers × threads` = 4 × 2 = 8**，不是 4。
+1. **v5.14.0 起显式写 `gthread`**：此前配置写的是 `workers = 4, threads = 2,
+   worker_class = 'sync'`，靠 gunicorn「`threads > 1` 就自动升级为 `gthread`」的
+   隐式规则运行（官方文档原话：*"If you try to use the sync worker type and set
+   the threads setting to more than 1, the gthread worker type will be used
+   instead."*）；v5.14.0 起显式声明，行为一致。启动日志可见 `[INFO] Using worker: gthread`。
+2. **实际并发槽 = `workers × threads`**：v5.14.0 之前是 4 × 2 = 8，**v5.14.0 起是
+   4 × 8 = 32**（其中每进程最多 4 条 SSE 长连接，合计 16 条），不是 worker 数。
    排查「慢请求占满 worker」类问题时**请按 gthread 判断**——
    曾有一份第三方审计报告据「2~3 个 sync worker」误判为「两个并发点击即可打挂全站」。
 3. **4 个 worker 是刻意的**：机器是 2 核（`nproc` = 2），官方建议 `(2 × nproc) + 1`，
@@ -1029,9 +1030,20 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
 
-> **v5.14.0 升级要点（SSE 实时推送）**：**前端与后端都改了，且 gunicorn 配置也变了 —— 三步都要做**。① `pip install -r myblog/requirements.txt`（**无新依赖**，可跳过，但保持习惯）；② **`gunicorn_conf.py` 已改：`threads 2 → 8`、`worker_class` 显式 `'gthread'`、新增 `timeout=120` / `graceful_timeout=30`** → 必须把这份配置同步到服务器（宝塔「Python 项目」的 `-c` 参数指向它）并**重启**，否则新线程预算不生效，几条 SSE 就能把 8 个槽吃满；③ 前端 `npm install && npm run build` 后覆盖。**新增 1 条接口（`GET /api/realtime/stream`，176 → 177）、无迁移、无表结构变化、`update.sh` 未动。Nginx 无需改动**（靠响应头 `X-Accel-Buffering: no` 关缓冲 + 15 秒心跳续 `proxy_read_timeout`）。升级后检查：① 打开站点，Network 里有一条 `realtime/stream` 保持 pending（类型 `text/event-stream`）；② 用另一个账号回复某人，被回复者页面**约 2 秒内**收到通知 toast 与红点；③ 后台新来一条留言，侧栏「留言墙」角标无需刷新即变；④ 页脚在线数每 20 秒更新一次而**不再**每 60 秒打 `/api/stats/online`。要关掉该功能：环境变量 `SSE_ENABLED=false` 后重启，前端自动全程轮询。⚠️ 连接上限：每进程 4 条（4 worker = 16 条），超限回 `503 {fallback:"polling"}` 且前端自动降级 —— **不要把这个 503 当故障**。
+> **v5.14.0 升级要点（SSE 实时推送 + v5.13.0 依赖升级；从 v5.12.0 直升的只看这一条）**：**前后端都改了，`gunicorn_conf.py` 也变了 —— ⓪①② 必须按顺序做，③ 随 `update.sh` 自动完成，④⑤ 是上线后核验。**
+> ⓪ **先备份**：`tar czf /root/pre-v5140-$(date +%F).tgz -C /www/wwwroot myblog vue-frontend`；另存现役 `/www/wwwroot/myblog/gunicorn_conf.py`（v5.12.0 版 sha256 前缀 `a1dc0b14`），回滚要用。
+> ① **先同步 `gunicorn_conf.py`（必须在 update.sh 之前）**：该文件在仓库根目录，**不在 `myblog-backend.zip` 里**（`package.py` 只收 `myblog/`），一键更新送不到线上；而 `update.sh` 会用服务器上的**现役**配置重启 gunicorn —— 顺序反了就还是 `threads = 2`，上线后每进程 2 条 SSE 就能把该进程的线程占满。做法：从 tag `v5.14.0` 取 raw 文件覆盖到 `/www/wwwroot/myblog/gunicorn_conf.py`，核对 `sha256sum` 前缀为 `ab15a290`，并 `python -c "import ast; ast.parse(open('/www/wwwroot/myblog/gunicorn_conf.py').read())"`。
+> ② 跑 `update.sh`：它会 `pip install -r requirements.txt`（gunicorn 22.0.0 → 27.0.1、markdown 3.11.2 → 3.11.3）并「停 → 起」gunicorn；新配置为 `workers=4 / threads=8 / gthread / timeout=120 / graceful_timeout=10`。
+> ③ 前端随 zip 覆盖（`update.sh` 覆盖前端那一步自动完成；构建机须先 `npm ci && npm run build`，Node ≥ 22.12）。
+> ④ 核验：`pip show gunicorn` 为 27.0.1；`grep -m1 'Using worker' gunicorn_error.log` 为 gthread；每个 worker 进程线程数 ≥ 9；后台左下角 v5.14.0；首页、任一文章页、后台登录正常。
+> ⑤ **公网 SSE 实测**（本站前置 EdgeOne，`X-Accel-Buffering: no` 只对 Nginx 生效）：`curl -sN -D - --max-time 8 https://你的域名/api/realtime/stream` 应为 `200`、`content-type: text/event-stream`、**无 `content-encoding`**，2 秒内出现 `event: ready`，之后每 15 秒一帧 `event: hb`；浏览器 Network 里有一条 pending 的 `realtime/stream`，且 65 秒内不再出现 `/api/stats/online` 轮询。若 CDN 缓冲或断流，前端会在 3 次失败内退回轮询（在线数与通知仍会更新），不白屏、不报错。
+> **无迁移、无表结构变化、`update.sh` 未动、Nginx 无需改动。新增 1 条接口（`GET /api/realtime/stream`，176 → 177）。**
+> ⚠️ 停机：gunicorn 27 的 gthread 收到 TERM 后会等在途连接（SSE 算在途）满 `graceful_timeout`（现为 10 秒）才退出；客户端会自动重连。
+> ⚠️ 应急开关：在环境文件（`/www/server/python_project/vhost/env/myblog.env`）加 `SSE_ENABLED=false` 后重启；前端在 3 次失败内自动改为全程轮询，**已打开的页面也生效**（合并前评审修复前对已打开页面无效）。
+> ⚠️ 回滚（本版无迁移，回滚干净）：① 解包第 ⓪ 步的备份，覆盖 `myblog/` 与 `vue-frontend/`（先把当前的 `data/` 留着）；② `pip install gunicorn==22.0.0 markdown==3.11.2`；③ 放回另存的旧 `gunicorn_conf.py`（核对前缀 `a1dc0b14`）；④ 用与 `update.sh` 相同的命令行重启 gunicorn；⑤ 核验后台版本为 v5.12.0、`/api/realtime/stream` 返回 404。
+> 要点：调大 `SSE_MAX_CONNECTIONS` 必须同步调大 `threads`（同一份线程预算的两半）；每进程限 4 条（4 worker = 16 条），超出回 `503 {fallback:"polling"}` 且前端自动降级 —— **不要把这个 503 当故障**。升级后检查：用另一个账号回复某人，被回复者页面约 2 秒内收到通知；后台新来一条留言，侧栏「留言墙」角标无需刷新即变；页脚在线数每 20 秒更新。
 
-> **v5.13.0 升级要点（依赖升级：gunicorn 22→27 / Vite 6→8 / Vue Router 4→5）**：**本版有运行时依赖变化，与以往只改代码的版本不同，两步都要做**。① 后端：`pip install -r myblog/requirements.txt`（gunicorn 22.0.0→27.0.1、markdown 3.11.2→3.11.3）→ **重启 gunicorn**；`gunicorn_conf.py` 的 10 个键在 gunicorn 27 中全部有效，**无需改配置**。② 前端：`cd vue-frontend && npm ci && npm run build`（vue 3.5.46 / vue-router 5.5.1 / dompurify 3.5.0 / vite 8.3.8 / plugin-vue 6.0.11）→ 打包覆盖。**构建机 Node 必须 ≥ 22.12**（Vite 8 硬下限），低版本会直接构建失败。**无接口 / 迁移 / 表结构变化，`update.sh` 未动。** ⚠️ 两个坑：① Rolldown 打包器换了 → chunk 名与 hash 全变，**旧 `_vite_build*` 产物不能再用**；② gunicorn 23+ 解析更严（拒绝空 URI、头部含 CR/LF/NUL 直接 400），若 Nginx 侧有非常规重写产生空 URI，升级后才会暴露。升级后请检查：首页正常出图、`/api/posts` 正常返回、后台可登录、任意文章页代码块高亮正常（markdown 3.11.3）。
+> **v5.13.0 升级要点（依赖升级：gunicorn 22→27 / Vite 6→8 / Vue Router 4→5）**：**本版有运行时依赖变化，与以往只改代码的版本不同，两步都要做**。① 后端：`pip install -r myblog/requirements.txt`（gunicorn 22.0.0→27.0.1、markdown 3.11.2→3.11.3）→ **重启 gunicorn**；`gunicorn_conf.py` 用到的键在 gunicorn 27 中全部有效（但 v5.14.0 改了这份文件，见上一条）。② 前端：`cd vue-frontend && npm ci && npm run build`（vue 3.5.46 / vue-router 5.5.1 / dompurify 3.5.0 / vite 8.3.8 / plugin-vue 6.0.11）→ 打包覆盖。**构建机 Node 必须 ≥ 22.12**（Vite 8 硬下限），低版本会直接构建失败。**无接口 / 迁移 / 表结构变化，`update.sh` 未动。** ⚠️ 两个坑：① Rolldown 打包器换了 → chunk 名与 hash 全变，**旧 `_vite_build*` 产物不能再用**；② gunicorn 23+ 解析更严（拒绝空 URI、头部含 CR/LF/NUL 直接 400），若 Nginx 侧有非常规重写产生空 URI，升级后才会暴露。升级后请检查：首页正常出图、`/api/posts` 正常返回、后台可登录、任意文章页代码块高亮正常（markdown 3.11.3）。
 
 > **v5.12.0 升级要点（章回纸墨精修 + 手机端排印 + 导航不迷路）**：**前端改了 → 必须先 `vite build` 再打包，两个包都要覆盖**（后端仅 `myblog/config.py` 版本号与文档）。**无接口 / 迁移 / 依赖 / 表结构变化，`update.sh` 未动。** 升级后请检查：① 首页卷首站名不再发闷（字重 400 而非合成假粗体 800），纸色底 + 墨字 + 1px 朱砂细线；② 其他主题（如 classic）壁纸/白字/粗线不受影响（按 `data-layout` 分流）；③ 手机端朱砂印章为横排独立行，不压标题；④ 归档等页面出现面包屑「首页 / 归档」，当前栏目有可见下划线；⑤ 移动端抽屉打开后焦点在关闭按钮，Esc 可关、焦点回到汉堡按钮。Nginx 无需改动。
 
@@ -1462,7 +1474,7 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 > - **3. Nginx 可选更新**：核心修复在后端，**不改 nginx 也已生效**。若要顺带补齐抓取方覆盖，把 `map` 更新为上文「第 4b 步」的最新版本（新增 `ShenmaSpider`/`ToutiaoSpider`/`QwantBot`/`SeznamBot`/`Embedly`/`Pinterest`/`Vkshare`/`W3C_Validator`/`Outbrain`/`Nuzzel`/`BitlyBot`/`Line-Poker`/`Facebot`），然后 `nginx -t && nginx -s reload`。**必须保持「nginx 的 UA 集合 ⊆ 后端」**：nginx 放行了后端不认识的 UA 时后端判 `not-crawler` 返回 404（不会成环，但那个抓取方拿不到内容）。
 > - **新增限流**：后台「🔍 收录」的**推送**最多 3 次 / 5 分钟，且同引擎有排队批次时拒绝新推送（**百度当日配额用完不可逆**）。批量/单篇连点会被拒，属预期。
 > - **自检页变化**：`/admin/seo` 的「通道自检」现在需要**超管登录**（原先匿名可调），判定显示**三档**（可索引壳页 / 可读但不索引 / 不给内容），并在出现 3xx 时明确报警。
-> - **⚠️ 服务器 worker 类型的既有事实（记录备查，避免后人误判）**：宝塔面板生成的 `gunicorn_conf.py` 里是 `workers = 4` + `threads = 2` + `worker_class = 'sync'`；**gunicorn 22.0.0 会在 `threads > 1` 时自动把 worker 升级为 `gthread`**（启动日志可见 `Using worker: gthread`，每个 worker 4 个线程）→ 实际并发槽为 **4 × 2 = 8**。排查「自请求/慢请求占满 worker」类问题时，请按 gthread 而非 sync 判断。
+> - **⚠️ 服务器 worker 类型的既有事实（记录备查，避免后人误判）**〔v5.14.0 起配置已显式写 `gthread`、`threads = 8`，以下为历史记录〕：宝塔面板生成的 `gunicorn_conf.py` 里是 `workers = 4` + `threads = 2` + `worker_class = 'sync'`；**gunicorn 22.0.0 会在 `threads > 1` 时自动把 worker 升级为 `gthread`**（启动日志可见 `Using worker: gthread`，每个 worker 4 个线程）→ 实际并发槽为 **4 × 2 = 8**。排查「自请求/慢请求占满 worker」类问题时，请按 gthread 而非 sync 判断。
 > - 无需 `flask db`（无新表）；无新增依赖、无新增环境变量。
 
 > **v3.19.0（后台「🔍 收录」控制台：主动推送 + 通道自检）升级要点**：**纯后端改动，只需覆盖后端包**（`vue-frontend/` 未动，前端包无变化、可不必覆盖）。**无需补 Nginx 配置**——本版不含任何 Nginx 变更，通道配置仍以 v3.18.9 的「第 4b 步」为准。

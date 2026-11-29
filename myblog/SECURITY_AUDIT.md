@@ -1005,6 +1005,31 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R182 · v5.14.0 合并发版前独立复审（架构评审 + QA 独立回归）
+
+**复审对象**：PR #47 头提交 `bdca7f8`（含 `582361d` v5.13.0）。R180 / R181 是 PR 作者的自审计；本轮由未参与编写的架构师与 QA 独立进行，结论用于决定能否合并并上线。PR 此前没有任何人工评审记录，`mergeable_state=clean` 与 CI 6/6 只说明可合并、流水线通过。
+**结论**：**有条件通过 → 条件全部处理后通过**。源码缺陷 4 处（均为可用性 / 展示类，无越权、无注入）、守卫盲区 4 处，合并前已修复并补测试。
+
+| # | 发现 | 级别 | 位置 | 处理 |
+|---|---|---|---|---|
+| 1 | 已 ready 的客户端遇持续 503 永不降级：无限退避重连，`mode` 停在 `sse` 而轮询定时器已停 → 在线数与通知红点冻结，直到刷新页面 | 上线前必须修 | `vue-frontend/src/lib/realtime.js`（原 :85-92） | 已修：失败计数只在收到 ready 时清零，连续 3 次一律切轮询并每 5 分钟试探恢复 |
+| 2 | 「200 建立但无 ready」无超时、「建立后被掐断」无上限、ready 之后流被中间层憋住无法发现 | 上线前必须修 | 同上（原 :82-93） | 已修：就绪看门狗 10 秒、停滞看门狗 45 秒、CONNECTING 分支到阈值由客户端接管；心跳改 `event: hb` 事件帧 |
+| 3 | SSE 推送的通知时间输出 UTC，比 `/api/notifications` 少 8 小时 | 可见缺陷 | `myblog/realtime.py`（原 :162） | 已修：改用 `fmt_bj`，与普通接口同口径 |
+| 4 | 应用自设 `Connection: keep-alive`（逐跳头），Werkzeug 下出现重复头，gunicorn 27 下行为未验证 | 低 | `myblog/realtime.py`（原 :117） | 已删，交给服务器决定 |
+| 5 | `Retry-After` 用的 tick 只有下限，与生成器的 30 秒上限不一致 | 低 | `myblog/api/realtime.py` | 已修：同样钳到 30 秒 |
+| 6 | `graceful_timeout=30`：gunicorn 27 的 gthread 收 TERM 后等在途连接满该时长，而 `update.sh` 只等 25 秒即强杀 | 部署 | `gunicorn_conf.py` | 已改 10 秒 |
+| 7 | 守卫盲区 4 处：去掉 release 幂等保护、生成器 `is_admin` 恒真、路由层 `is_admin` 判定、游标回放历史通知 —— 改坏后原 13 条守卫仍全绿 | 测试质量 | `tests/test_realtime_sse_v5140.py` | 已补 `tests/test_realtime_sse_guards_v5140.py` 5 条（旧连接的 release 回调不能偷走新连接的名额、普通用户流读满帧无 pending、管理员流对照、经路由按角色判定、游标不回放旧通知）与 `tests/test_realtime_client_fallback_v5140.py` 9 条（Node + 假 EventSource 下验证 8 类降级 / 恢复场景）；复验 4 个变异 + 1 个前端回归变异全部变红 |
+| 8 | 匿名连接与登录连接同等占名额；端点在 `bot_guard._SKIP_PREFIXES` 里，无每 IP 上限 —— 16 条匿名连接即可让全员降级 | 低（接受） | `myblog/api/realtime.py`、`myblog/bot_guard.py:35` | 本版不改。第 1 项修复后最坏结果只是全员退回轮询，站点可用性不受影响；原注释「bot_guard 照常生效」已订正为如实描述 |
+| 9 | 半开连接（手机断网 / NAT 超时）最坏约 15 分钟才归还名额 | 低（接受） | `myblog/realtime.py` | 后续：SO_KEEPALIVE + 存活探测 |
+| 10 | `compute_online()` 与管理员两条 COUNT 为全表扫描、无索引；长连接期间不复查会话与角色 | 低（接受） | `myblog/realtime.py` | 后续：进程级缓存 / 索引 / 定期复查；当前表规模为百~千级 |
+| 11 | `gunicorn_conf.py` 不在后端 zip 里，一键更新送不到线上；文档未写明必须先同步 | 部署硬条件 | `package.py`、`myblog/deploy_guide.md` | 已补：先同步配置（sha256 前缀 `ab15a290`）再跑 `update.sh`，含备份与回滚步骤 |
+
+**独立八维审计（QA，针对 PR 全量 diff）**：XSS 通过（帧内 `json.dumps(ensure_ascii=True)`，前端 `{{ }}` 文本插值，后台角标用 `textContent`）｜SQL 注入通过（全部 ORM 绑定参数）｜越权通过（通知强制 `user_id == 自己`、`pending` 仅 `is_admin_role`；真实服务冒烟实测 alice / bob / admin / 匿名四条流并存互不可见；路由层判定原无测试守护，本轮已补）｜SSRF 通过（零出网）｜CSRF 通过（纯 GET 无副作用；跨站页面可开匿名流，但 Cookie 因 `SameSite=Lax` 不随行）｜密钥泄露通过｜资源泄漏通过（名额三条归还路径；实测断开后 14 秒归还，占满时普通接口最差 87ms）｜限流：见第 8 项。
+
+**未在本地验证、须上线前后确认**：gunicorn 27 + 新配置的真实启动（Windows 无法运行 gunicorn）；gthread 下长连接不被 `timeout` 杀掉；SSE 经 EdgeOne 的缓冲 / 压缩 / 断流表现（`X-Accel-Buffering: no` 只对 Nginx 生效）。
+
+**测试环境依赖**：`tests/test_realtime_client_fallback_v5140.py` 需要 `node`（不在 PATH 时整文件跳过并写明原因）。CI 的 test 作业没有显式安装 Node，依赖 GitHub 托管运行器自带的版本；更换运行器时需确认这 9 条确实在执行。
+
 ## R181 · v5.14.0（SSE 实时推送）安全审查
 
 **改动面**：新增 `myblog/realtime.py`（SSE 内核）、`myblog/api/realtime.py`（1 条路由）、`vue-frontend/src/lib/realtime.js`、`vue-frontend/src/App.vue`（订阅与降级）、`myblog/templates/admin/base.html`（待审角标脚本）、`gunicorn_conf.py`（线程预算）、`config.py`（4 个开关）。**数据库结构零改动、无新依赖、无写接口。**

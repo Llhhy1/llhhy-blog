@@ -9,7 +9,7 @@
 > v4.7.0 ~ v4.8.3 → `docs/archive/CHANGELOG_v4.7.0-v4.8.3.md`（v5.14.0 因体积守卫触发，搬走最老十三个版本段）。
 > 本文件从 **v4.8.4** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
-## v5.14.0（2026-11-24 · SSE 实时推送：通知 / 待审计数 / 在线人数）
+## v5.14.0（2026-11-29 发版 · SSE 实时推送：通知 / 待审计数 / 在线人数；含 v5.13.0 依赖升级）
 
 站内通知此前**只有点开铃铛面板才拉一次**，红点不会自己更新；后台待审角标要刷新页面才变；在线人数 60 秒轮询。本版用一条 SSE 长连接同时替换这三条轮询路径。**新增 1 条接口（176 → 177）、无迁移、无新依赖、无表结构变化。**
 
@@ -21,7 +21,7 @@ gunicorn 下 `workers=4` 是 **4 个独立进程**，内存订阅者表互不相
 
 gthread 下**一条 SSE 独占一个线程**。原配置 `4 workers × 2 threads = 8 槽`，若 8 个访客各开一个标签页，整站就没有线程接普通请求了 —— 这是「加了实时推送，网站反而打不开」的典型翻车。故：
 
-- `gunicorn_conf.py`：`threads 2 → 8`，`workers` 仍为 4（**总槽 8 → 32**），`worker_class` 从隐式升级改为**显式** `'gthread'`，`timeout = 120`、`graceful_timeout = 30`
+- `gunicorn_conf.py`：`threads 2 → 8`，`workers` 仍为 4（**总槽 8 → 32**），`worker_class` 从隐式升级改为**显式** `'gthread'`，`timeout = 120`、`graceful_timeout = 10`（gunicorn 27 的 gthread 收到 TERM 后会等在途连接满该时长才退出，而 `update.sh` 只等 25 秒就强杀；合并前评审由 30 收紧为 10）
 - `SSE_MAX_CONNECTIONS` 默认 **4/进程**（与 threads=8 配对：一半给长连接、一半给普通请求），全局 16 条
 - 超限**立即**返回 `503 {fallback: "polling"}`，前端据此降级为轮询 —— **有界降级，不报错、不白屏**
 
@@ -31,24 +31,36 @@ gthread 下**一条 SSE 独占一个线程**。原配置 `4 workers × 2 threads
 |---|---|
 | `myblog/realtime.py` | SSE 内核：额度（幂等 release）、帧格式、事件源。零新依赖 |
 | `myblog/api/realtime.py` | `GET /api/realtime/stream`，单端点承载三类事件 |
-| `vue-frontend/src/lib/realtime.js` | 单连接复用 + 引用计数；后台标签页 60 秒后断开；连续 3 次失败且从未 ready 才降级 |
+| `vue-frontend/src/lib/realtime.js` | 单连接复用 + 引用计数；后台标签页 60 秒后断开；**有界降级**：连续 3 次失败（建连失败 / 10 秒无 ready / 45 秒无事件帧）切轮询并每 5 分钟试探恢复 |
 | `vue-frontend/src/App.vue` | 通知红点/列表、在线人数改由 SSE 驱动；SSE 就绪即停轮询，降级则恢复轮询 |
 | `myblog/templates/admin/base.html` | 后台侧栏待审角标实时更新（只订阅 `pending`，不重载页面） |
 
 - **名额归还有三条路径**：生成器 finally、`Response.call_on_close`、以及「生成器未被消费就废弃」时 `call_on_close` 兜底。`release` 幂等，重复调用只减一次 —— 漏一条就会「用一会儿永远降级成轮询」。
 - **每轮 `db.session.remove()`**：长连接不能把 SQLAlchemy 会话攥在手里，否则一条只读推送能耗尽连接池。
 - **未登录不查用户表**：流里只有 `online`；`notification` 查询强制 `user_id == 自己`。
-- **Nginx 零改动**：靠响应头 `X-Accel-Buffering: no` 关闭缓冲；15 秒心跳续 `proxy_read_timeout`。
+- **Nginx 零改动**：靠响应头 `X-Accel-Buffering: no` 关闭缓冲；15 秒心跳续 `proxy_read_timeout`。心跳是 `event: hb` 事件帧（合并前评审由注释行改为事件帧，前端据此做停滞看门狗）。站点若前置 CDN，该响应头只对 Nginx 生效，边缘缓冲 / 断流时前端会在 3 次失败内退回轮询。
+
+### 合并发版前独立评审（2026-11-29）
+
+PR 自带的 R180 / R181 是作者自审计。合并前由未参与编写的架构师与 QA 独立评审：QA 在 PR 头提交上跑出全量 **1578 passed / 0 failed / 0 skipped**、真实服务冒烟 7 项、真实 Chrome 5 项全过，但独立实验复现了一个**上线前必须修**的前端缺陷；架构评审结论「有条件通过」。
+
+- **前端降级缺陷（已修）**：`realtime.js` 原逻辑只在「从未 ready」时才降级。收到过一次 ready 的页面，之后服务端持续回 503（发版重启后全员重连而名额只有 16 条，或站主关掉 SSE）→ 5→10→…→60 秒无限重连、永不进入轮询，而轮询定时器早已停掉 → **在线人数与通知红点静默冻结**；另有「200 建立但一直没有 ready」无超时、「建立后被掐断」无上限两处同类漏洞。修法：失败计数只在收到 ready 时清零，连续 3 次（建连失败 / 10 秒无 ready / 45 秒无事件帧）一律切轮询并每 5 分钟试探恢复；心跳由注释行改为 `event: hb` 事件帧，客户端据此做停滞看门狗。Node 假 EventSource 新旧对照：旧版 570 秒内重连 13 次仍不降级，新版 3 次内切轮询。
+- **其它修复**：SSE 推送的通知时间差 8 小时（`strftime` 输出的是 UTC → 改用与 `/api/notifications` 相同的 `fmt_bj`）；去掉应用自设的 `Connection` 头（逐跳头交给服务器）；`Retry-After` 的 tick 上限与生成器对齐（30 秒）；后台角标脚本失败计数在收到事件后清零；`graceful_timeout` 30 → 10；订正 `workers=2 × threads=16`、「sync worker」等过期注释。
+- **守卫补强**：QA 变异验证发现 4 处盲区（去掉 release 幂等保护、生成器 `is_admin` 恒真、路由层 `is_admin` 判定、游标回放历史通知 —— 改坏后原 13 条守卫仍全绿）→ 已补 `tests/test_realtime_sse_guards_v5140.py` 5 条（旧连接的 release 回调不能偷走新连接的名额、普通用户流读满帧无 pending、管理员流对照、经路由按角色判定、游标不回放旧通知）与 `tests/test_realtime_client_fallback_v5140.py` 9 条（Node + 假 EventSource 下验证 8 类降级 / 恢复场景）；复验 4 个变异 + 1 个前端回归变异全部变红
+- **明确不在本版处理**（已评估：最坏结果只是退回轮询，站点可用性不受影响）：匿名连接可占满 16 条名额且端点在 `bot_guard` 跳过前缀里、无每 IP 上限；半开连接最坏约 15 分钟才归还名额；在线人数与管理员待审计计数为全表扫描；长连接期间不复查登录态。
+- **上线硬条件**：`gunicorn_conf.py` 不在后端 zip 里，必须**先**手动同步**再**跑 `update.sh`；gunicorn 27 只能在 Linux 服务器预演；SSE 经 EdgeOne 的真实表现须上线后实测（详见 `deploy_guide.md` 升级要点与 `SECURITY_AUDIT.md` R182）。
 
 ### 验证
 
-- 新增 `tests/test_realtime_sse_v5140.py` **13 条**（帧格式、503 降级、响应头、名额归还/幂等、事件隔离、游标语义、管理员才收 pending），2.6 秒跑完
-- 真实服务冒烟：`retry: 5000` + `ready` + `online` + `pending` 逐条落地；连接后插入一条通知，**约 2 秒内**收到 `notification` 帧，`unread` 计数正确
-- 前端 `vite build` 通过；全量测试见下
+- 新增 `tests/test_realtime_sse_v5140.py` **16 条**（帧格式、503 降级、响应头、名额归还/幂等、事件隔离、游标语义、管理员才收 pending、心跳事件帧、通知时间口径、tick 上限）
+- 真实服务冒烟：`retry: 5000` + `ready` + `online` + `pending` 逐条落地；连接后插入一条通知，**约 2 秒内**收到 `notification` 帧，`unread` 计数正确；连接上限 503 与名额归还；长连接占满时普通接口不被饿死
+- 真实 Chrome + 真实构建产物（Vite 8 / Vue Router 5）：首页 / 归档 / 文章 / 搜索路由正常，console 0 error；SSE 就绪后 65 秒内不再轮询 `/api/stats/online`，服务端关闭 SSE 后 3 次失败内恢复轮询
+- 前端 `vite build` 通过；最终发版树全量 pytest **1595 passed**、0 failed、0 skipped（见上「合并并发版前独立评审」）
 
 ### 部署注意
 
-- ⚠️ **必须重启 gunicorn**（`worker_class` 与 `threads` 都变了），否则新线程预算不生效、SSE 很快把 8 个槽吃满
+- ⚠️ **必须重启 gunicorn**（`worker_class` 与 `threads` 都变了），否则新线程预算不生效、SSE 很快把 8 个槽吃满。
+- ⚠️ **`gunicorn_conf.py` 不在 `myblog-backend.zip` 里**（`package.py` 只收 `myblog/`）：必须**先**把它同步到 `/www/wwwroot/myblog/gunicorn_conf.py`，**再**跑 `update.sh` —— 后者用服务器上的现役配置重启，顺序反了就还是 2 线程的旧配置
 - ⚠️ 想关掉整个功能：`SSE_ENABLED=false`（前端自动全程轮询，无需改前端）
 - ⚠️ 调大 `SSE_MAX_CONNECTIONS` 必须同步调大 `threads`，二者是同一份预算的两半
 - **文档**：本条目让 CHANGELOG 涨到 202 KB（上限 200 KB），按体积守卫把最老的十三段 `v4.7.0 ~ v4.8.3` 归档到 `docs/archive/CHANGELOG_v4.7.0-v4.8.3.md`（-43 KB），主文件从 v4.8.4 起
@@ -86,7 +98,7 @@ gthread 下**一条 SSE 独占一个线程**。原配置 `4 workers × 2 threads
 
 ### 验证
 
-- 全量 pytest **1561 passed, 1 skipped**，0 failed（与 v5.12.0 基线 1562 项一致）
+- 全量 pytest **1561 passed, 1 skipped**，0 failed（与 v5.12.0 基线 1562 项一致；这是 PR 作者在该提交上的记录。v5.13.0 未单独发版，随 v5.14.0 一起发布，最终发版树的数字见 v5.14.0 条目）
 - `ruff check .` 0 条；`tools/lint_debt.py` 256 = 基线 256；`tools/check_i18n.py` 通过（102 个 key）
 - `gunicorn_conf.py` 的 10 个键在 gunicorn 27 的 115 个 setting 中**全部存在**（Windows 无 `fcntl`，`--check-config` 只能在 Linux 执行）
 - Vite 8 / Rolldown 构建 536ms，产物 643K（`_vite_build30/`）

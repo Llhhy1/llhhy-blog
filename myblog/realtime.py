@@ -16,7 +16,7 @@ A worker 里 `publish()` 推不到连在 B worker 上的浏览器。要让「谁
 
 ## 线程预算：为什么必须有连接上限
 
-gthread 下**一条 SSE 连接独占一个线程**直到断开。`workers=2 × threads=16` = 32 个线程；
+gthread 下**一条 SSE 连接独占一个线程**直到断开。`workers=4 × threads=8` = 32 个线程；
 不设限的话，32 个开着的标签页就能把整站线程吃干净，表现为「网站打不开」—— 比没有实时
 推送严重得多。故每进程设 `SSE_MAX_CONNECTIONS`（默认 4）上限，超限**立即**返回 503，
 前端据此降级为轮询（有界降级，不是报错也不是白屏）。
@@ -28,7 +28,7 @@ event: ready         data: {"tick": 2.0, "interval": 20.0}          连接建立
 event: online        data: {"online": 12, "approx": true}           在线数（近似值）
 event: notification  data: {"id": 33, "content": "...", "link": "...", "unread": 2}
 event: pending       data: {"comments": 3, "guestbook": 1}          仅管理员
-: hb                                                              心跳注释行（15s）
+event: hb          data: {}                                            心跳（15s，仅续命/看门狗）
 ```
 """
 
@@ -45,8 +45,9 @@ from flask import Response, current_app
 _LOCK = threading.Lock()
 _active_count = 0
 
-# 心跳间隔（秒）。Nginx 默认 proxy_read_timeout 60s，15s 一行注释足够续命；
-# 也顺带让客户端能在 socket 半开时及时发现断开。
+# 心跳间隔（秒）。Nginx 默认 proxy_read_timeout 60s，15s 一帧足够续命；
+# 发的是事件帧而不是注释行，这样前端 realtime.js 的停滞看门狗（45s 无任何事件帧即判失败）
+# 才能看见心跳，同时浏览器也能在 socket 半开时及时发现断开。
 _HEARTBEAT_SECONDS = 15.0
 
 
@@ -229,8 +230,8 @@ def event_stream(user_id, is_admin, release=None):
                         last_online_value = value
                         yield frame("online", {"online": value, "approx": True})
 
-                # ③ 待审角标（仅管理员，每轮都查 —— 两条 count 走 is_read 索引/全表，
-                #    当前表规模为百级，成本可忽略；规模上来后应并入前面的聚合查询）
+                # ③ 待审角标（仅管理员，每轮都查 —— 两条 COUNT 为全表扫描（Comment / Guestbook 的
+                #    is_read 没有索引），当前表规模为百级，成本可忽略；规模上来后应加索引或并入聚合查询）
                 if is_admin:
                     counts = _pending_counts()
                     if counts != last_pending:
@@ -241,10 +242,12 @@ def event_stream(user_id, is_admin, release=None):
             except Exception as e:  # noqa: BLE001 —— 单轮失败不该断流
                 current_app.logger.warning("[sse] 轮询失败：%s", str(e)[:160])
 
-            # 心跳：注释行不触发前端事件，只用于续命与探测半开连接
+            # 心跳：发 `hb` 事件帧而不是 SSE 注释行 —— 注释行浏览器不派发给 JS，客户端就看不见
+            # 心跳、无法判断流是否被中间层憋住；事件帧让前端 realtime.js 的停滞看门狗能续命，
+            # 同时仍给代理续命、用于探测半开连接。前端对 hb 只续命、不触发任何订阅者回调。
             if now - last_beat_at >= _HEARTBEAT_SECONDS:
                 last_beat_at = now
-                yield ": hb\n\n"
+                yield frame("hb", {})
 
             time.sleep(tick)
     finally:

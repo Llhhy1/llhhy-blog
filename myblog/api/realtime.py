@@ -27,7 +27,9 @@
 
 纯 `GET` 且无副作用：不触发 CSRF 校验（本项目的 CSRF 只作用于写方法），
 也不需要 CSRF token —— `EventSource` 无法自定义请求头，靠浏览器自动带同源会话 Cookie。
-`api_bp` 上的 bot_guard 钩子照常生效（一条连接 = 一次请求，天然低配额消耗）。
+`api_bp` 上的 bot_guard 钩子对本端点**基本不生效**：`/api/` 在 `bot_guard._SKIP_PREFIXES` 里，
+自动限流（UA 分类配额）直接跳过，只有管理员手动拉黑的黑名单会拦截（黑名单检查在 skip 之前）。
+也就是说本端点没有限流保护，靠的是每进程连接上限 + 前端的有界降级；本次评审未加限流。
 """
 
 from flask import current_app, jsonify, session, stream_with_context

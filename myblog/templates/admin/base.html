@@ -388,14 +388,18 @@
         if (typeof d[t.key] === 'number') setBadge(t.href, d[t.key]);
       });
     });
-    /* 连不上就**彻底放弃**，而不是让浏览器每 3 秒无限重连：
-       后台常年开着标签页，站主若关了 SSE（或连接名额已满），那就是一条永不停止的
-       重试流。三次失败即 close —— 角标退回「刷新页面才更新」的老行为，不打扰任何人。 */
+    /* 失败计数**有界**，不让浏览器无限重连：
+       503 等非 200 响应，浏览器会把连接置 CLOSED、只触发一次 error、不再重连；
+       CONNECTING 状态的网络抖动则由浏览器自动重连。这里数的是连续 error ——
+       连续 3 次才主动 close，角标退回「刷新页面才更新」的老行为，不打扰任何人；
+       中途只要收到 ready 或 pending 就把计数清零，短暂抖动不会累积成永久放弃。 */
     var fails = 0;
     es.onerror = function () {
       fails += 1;
       if (fails >= 3) { try { es.close(); } catch (e) { /* ignore */ } }
     };
+    es.addEventListener('ready', function () { fails = 0; });
+    es.addEventListener('pending', function () { fails = 0; });
     window.addEventListener('pagehide', function () { try { es.close(); } catch (e) { /* ignore */ } });
   })();
   </script>

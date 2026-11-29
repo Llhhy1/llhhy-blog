@@ -224,3 +224,26 @@ def test_pending口径与后台角标一致(app):
         counts = realtime._pending_counts()
     assert set(counts) == {"comments", "guestbook"}
     assert all(isinstance(v, int) and v >= 0 for v in counts.values())
+
+
+# ---------- 心跳 ----------
+
+
+def test_心跳是hb事件帧而不是注释行(app, monkeypatch):
+    """前端停滞看门狗的前提：心跳必须是能派发给 JS 的 `event: hb` 帧。
+
+    SSE 注释行（`: hb`）浏览器**不派发**，客户端就看不见心跳，无法判断流是否被中间层憋住。
+    打桩心跳间隔为 0（每轮都发）、sleep 不等待，取匿名流前 4 帧：ready + online 之后应出现 hb。
+    """
+    _fast(app)
+    monkeypatch.setattr(realtime, "_HEARTBEAT_SECONDS", 0.0)
+    monkeypatch.setattr(realtime.time, "sleep", lambda _s: None)
+
+    with app.app_context():
+        frames = _take(realtime.event_stream(user_id=None, is_admin=False), 4)
+
+    assert frames[0].startswith("retry: 5000\nevent: ready\n")
+    hb = [f for f in frames if f.startswith("event: hb\n")]
+    assert hb, "前 4 帧里应出现心跳帧（ready + online 之后每轮一帧），实际：%r" % (frames,)
+    assert hb[0] == "event: hb\ndata: {}\n\n"
+    assert not any(f.lstrip().startswith(":") for f in frames), "心跳不应再是 SSE 注释行"

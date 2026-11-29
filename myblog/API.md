@@ -531,7 +531,7 @@ myblog/
   | `notification` | 已登录 | `{"id", "content", "link", "created_at", "unread"}` —— 仅推送**连接之后**新产生的通知 |
   | `pending` | 管理员 | `{"comments": 3, "guestbook": 1}` —— 未读评论 / 未读留言，与后台导航角标同口径 |
 
-  另有 `: hb` 注释行（15 秒一次心跳，不触发前端事件）。
+  另有 `event: hb`（data 为 `{}`，15 秒一次心跳）：浏览器不会把 SSE 注释行派发给 JS，所以用事件帧 —— 前端 `realtime.js` 只拿它给停滞看门狗续命，不触发任何界面更新。
 - 成功：`200`，响应头含 `Content-Type: text/event-stream`、`Cache-Control: no-cache, no-transform`、
   `X-Accel-Buffering: no`（让 Nginx 关闭缓冲，**无需改 Nginx 配置**）
 - 失败：`503 {"error": "...", "fallback": "polling", "retry_after": 30}` ——
@@ -539,6 +539,7 @@ myblog/
   **前端收到 503 必须降级为轮询**，不是报错。
 - 注意：
   - 每进程限 4 条（4 worker = 16 条全局），超出即 503；上限与 `gunicorn_conf.py` 的 `threads=8` 配对
+  - 前端 `vue-frontend/src/lib/realtime.js` 连续 3 次建连失败（含建连后 10 秒未收到 `ready`、`ready` 后 45 秒无任何事件帧）即降级为轮询，之后每 5 分钟试探恢复一次（页面隐藏时跳过，切回前台补探）；收到 `ready` 才清零计数
   - 会话在长连接期间被踢下线不会即时断开，重连时重新判定
   - 关闭标签页/隐藏超过 60 秒，前端会主动断开以释放线程
 

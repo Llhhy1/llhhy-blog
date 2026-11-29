@@ -26,13 +26,13 @@
 # * 机器是 **2 核**（`nproc` = 2）。gunicorn 官方建议 `(2 × 核数) + 1`，
 #   据此 4 个 worker 是合理的；再加 worker 只会加剧 SQLite 写锁竞争。
 # * `threads` 对**本项目**的意义：多数请求是 SQLite 读 + 模板渲染（IO/等锁型），
-#   多线程有收益。但因为 `worker_class` 断言的是 sync，实际靠 gunicorn 自动升级，
-#   语义略显隐晦 —— 这里**刻意保留宝塔原样**（不改 worker_class），
-#   理由是「线上就是它、已验证、改它没有收益」，而不是「这样写更好」。
-#   若日后需要显式化，可改为 `worker_class = 'gthread'`，行为完全一致。
-# * `timeout` 保持默认 30s。注意本项目有几处**同步外网调用**（如 `notify.py`
-#   每个渠道 6s、游戏 LLM 审计 120s），worker 超时被 kill 会造成请求 502 ——
-#   这也是 ROADMAP §5.9 把「请求路径内的同步外网调用」列为待还债务的原因。
+#   多线程有收益。v5.14.0 起 `worker_class` 显式写 `'gthread'`（此前写 'sync' 靠 gunicorn
+#   看到 threads>1 自动升级，语义隐晦）；两者行为完全一致，显式化只是把规则写明。
+# * `timeout = 120` 只对 sync worker 有意义（纵深防御：万一有人把 worker_class 改回 sync，
+#   没有它 SSE 会在 30 秒被砍断）。gthread 下由 worker 主循环的心跳维持，长连接不会被它杀掉。
+#   注意本项目有几处**同步外网调用**（如 `notify.py` 每个渠道 6s、游戏 LLM 审计 120s），
+#   sync 下 worker 超时被 kill 会造成请求 502 —— 这也是 ROADMAP §5.9 把「请求路径内的
+#   同步外网调用」列为待还债务的原因。
 #
 # ## 部署方式
 #
@@ -40,7 +40,8 @@
 # 而这份配置在仓库根。所以：
 #   * 首次部署 / 重建站点时，进宝塔「网站 → Python 项目」把 `启动文件` 的
 #     `-c` 参数指向本文件（或在项目根放一份副本）；
-#   * 日常升级（update.sh）不覆盖它，无需关心。
+#   * 日常升级（update.sh）不覆盖它，无需关心。**但当本文件在版本间有变更时（如 v5.14.0），
+#     必须先手动同步到服务器再跑 update.sh** —— update.sh 会用服务器上的现役配置重启。
 
 # 项目目录
 chdir = '/www/wwwroot/myblog'
@@ -85,6 +86,8 @@ loglevel = 'info'
 # 改回 sync，没有它 SSE 会在 30 秒（默认值）被砍断成「每 30 秒重连一次」。
 timeout = 120
 
-# 优雅停机：SSE 连接是长期挂着的，太短的 grace 会让每次发布都强杀连接。
-# 进程收到 TERM 后先停止接受新连接，给 30 秒让在途请求收尾。
-graceful_timeout = 30
+# 优雅停机。gunicorn 27 的 gthread worker 收到 TERM 后，会等在途连接（SSE 长连接也算在途）
+# 满这个时长才退出；而 update.sh 只等 25 秒就 `pkill -KILL` —— 取 30 秒会让每次部署多停约 15 秒，
+# 且必走强杀路径。SSE 客户端本来就会自动重连，所以取 10 秒：既给普通请求收尾时间，
+# 又让停机走干净退出路径。
+graceful_timeout = 10

@@ -111,10 +111,11 @@ def build_response(generator):
     （等价于 `proxy_buffering off`），因此**不需要改 Nginx 配置** —— 少了这条，
     Nginx 会攒够缓冲区才下发，前端看到的将是「隔几秒一次性收到一堆事件」。
     `no-transform` 阻止运营商/CDN 的转码压缩改写流。
+    刻意**不设** `Connection: keep-alive`：它是逐跳头，由服务器（gunicorn）自己决定；
+    应用层再写一个会与服务器可能下的 `Connection: close` 并存成两个同名头。
     """
     resp = Response(generator, mimetype="text/event-stream")
     resp.headers["Cache-Control"] = "no-cache, no-transform"
-    resp.headers["Connection"] = "keep-alive"
     resp.headers["X-Accel-Buffering"] = "no"
     return resp
 
@@ -149,6 +150,7 @@ def _notification_cursor(user_id):
 def _fetch_notifications(user_id, cursor):
     """取游标之后的通知（升序，最多 20 条），并算未读总数。"""
     from models import Notification
+    from utils import fmt_bj   # 与 api/notifications.py 同一口径：库存 UTC，展示转北京时间
     rows = (Notification.query
             .filter(Notification.user_id == user_id, Notification.id > cursor)
             .order_by(Notification.id.asc()).limit(20).all())
@@ -159,7 +161,8 @@ def _fetch_notifications(user_id, cursor):
         "id": n.id,
         "content": n.content,
         "link": n.link or "",
-        "created_at": n.created_at.strftime("%Y-%m-%d %H:%M") if n.created_at else "",
+        # 不能直接 strftime：那是 UTC，会比刷新后（走 fmt_bj）的通知少 8 小时
+        "created_at": fmt_bj(n.created_at, "%Y-%m-%d %H:%M"),
         "unread": unread,
     } for n in rows]
     return items, rows[-1].id

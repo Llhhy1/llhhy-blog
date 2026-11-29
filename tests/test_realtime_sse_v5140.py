@@ -107,6 +107,16 @@ def test_关闭开关时也降级而不是报错(app, client):
     assert r.get_json()["fallback"] == "polling"
 
 
+def test_RetryAfter按tick上限30秒计算(app, client):
+    """tick 在生成器里钳到 30s；路由侧若只钳下限，配 100 会算出 Retry-After=1500（真实节奏 30s）。"""
+    app.config["SSE_TICK_SECONDS"] = 100
+    app.config["SSE_MAX_CONNECTIONS"] = 0
+    r = client.get("/api/realtime/stream")
+    assert r.status_code == 503
+    assert r.headers.get("Retry-After") == "450", (
+        "Retry-After 应为 max(10, int(30.0 * 15)) = 450，实际 %r" % r.headers.get("Retry-After"))
+
+
 def test_响应头是事件流且要求Nginx不缓冲(app, client):
     _fast(app)
     app.config["SSE_MAX_CONNECTIONS"] = 4
@@ -117,6 +127,8 @@ def test_响应头是事件流且要求Nginx不缓冲(app, client):
         assert r.headers["X-Accel-Buffering"] == "no", (
             "少了这条 Nginx 会缓冲事件流，实时性名存实亡")
         assert "no-transform" in r.headers["Cache-Control"]
+        assert "Connection" not in r.headers, (
+            "Connection 是逐跳头，应由服务器决定；应用自设 keep-alive 会与 gunicorn 的头并存成两个同名头")
         first = next(iter(r.response))
         assert b"event: ready" in (first.encode() if isinstance(first, str) else first)
     finally:
@@ -202,6 +214,21 @@ def test_游标只取连接之后的新通知(app):
         items2, new_cursor = realtime._fetch_notifications(uid, cursor)
     assert [i["content"] for i in items2] == ["新通知"]
     assert new_cursor > cursor
+
+
+def test_推送帧里的通知时间是北京时间(app):
+    """库存 UTC；直接 strftime 推出去会比 /api/notifications（走 fmt_bj）少 8 小时。"""
+    from datetime import datetime
+
+    uid = _mk_user(app)
+    with app.app_context():
+        n = Notification(user_id=uid, content="时区", link="/post/x",
+                         created_at=datetime(2026, 1, 2, 0, 5))   # UTC 00:05 → 北京 08:05
+        db.session.add(n)
+        db.session.commit()
+        items, _ = realtime._fetch_notifications(uid, 0)
+    assert items and items[0]["created_at"] == "2026-01-02 08:05", (
+        "SSE 帧的 created_at 应为北京时间字符串，实际 %r" % (items[0]["created_at"] if items else None))
 
 
 def test_管理员才收到pending事件(app):

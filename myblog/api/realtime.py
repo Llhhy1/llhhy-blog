@@ -29,7 +29,7 @@
 也不需要 CSRF token —— `EventSource` 无法自定义请求头，靠浏览器自动带同源会话 Cookie。
 `api_bp` 上的 bot_guard 钩子对本端点**基本不生效**：`/api/` 在 `bot_guard._SKIP_PREFIXES` 里，
 自动限流（UA 分类配额）直接跳过，只有管理员手动拉黑的黑名单会拦截（黑名单检查在 skip 之前）。
-也就是说本端点没有限流保护，靠的是每进程连接上限 + 前端的有界降级；本次评审未加限流。
+也就是说本端点没有限流保护，靠的是每进程连接上限 + 前端的有界降级；当前未加限流。
 """
 
 from flask import current_app, jsonify, session, stream_with_context
@@ -51,10 +51,12 @@ def _cfg():
         tick = float(c.get("SSE_TICK_SECONDS", 2))
     except (TypeError, ValueError):
         tick = 2.0
+    # 与 realtime.event_stream 的钳制口径一致（0.5s ~ 30s）：路由侧的 tick 只用于 503 的
+    # Retry-After，若不封顶，配 SSE_TICK_SECONDS=100 会算出 1500 秒，而真实节奏是 30 秒。
     return {
         "enabled": bool(c.get("SSE_ENABLED", True)),
         "max_connections": max(0, max_conn),
-        "tick": max(0.5, tick),
+        "tick": max(0.5, min(tick, 30.0)),
     }
 
 

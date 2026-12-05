@@ -4,7 +4,7 @@
       <h3>{{ t('site_search') }}</h3>
       <form class="search-box" @submit.prevent="doSearch">
         <label class="sr-only" for="sb-search">{{ t("site_search") }}</label>
-        <input id="sb-search" type="text" v-model="q" :placeholder="t('search_placeholder')" :aria-label="t('site_search')" />
+        <input id="sb-search" name="q" type="text" v-model="q" :placeholder="t('search_placeholder')" :aria-label="t('site_search')" />
         <button type="submit">{{ t('search_go') }}</button>
       </form>
     </div>
@@ -14,7 +14,7 @@
       <p class="sub-tip">{{ t('sub_tip') }}</p>
       <form class="sub-box" @submit.prevent="doSubscribe">
         <label class="sr-only" for="sb-sub">{{ t("email_subscribe") }}</label>
-        <input id="sb-sub" type="email" v-model="subEmail" :placeholder="t('email_placeholder')" :aria-label="t('email_subscribe')" autocomplete="email" :disabled="subDone" />
+        <input id="sb-sub" name="email" type="email" v-model="subEmail" :placeholder="t('email_placeholder')" :aria-label="t('email_subscribe')" autocomplete="email" :disabled="subDone" />
         <button type="submit" :disabled="subBusy || subDone">{{ subBtnText }}</button>
       </form>
       <p v-if="subMsg" class="sub-msg" :class="subOk ? 'ok' : 'err'">{{ subMsg }}</p>

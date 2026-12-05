@@ -9,6 +9,37 @@
 > v4.7.0 ~ v4.8.3 → `docs/archive/CHANGELOG_v4.7.0-v4.8.3.md`（v5.14.0 因体积守卫触发，搬走最老十三个版本段）。
 > 本文件从 **v4.8.4** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v6.1.0（2026-12-05 · 表单语义与焦点可见性）
+
+v6.0.0 补齐了「可访问名 + 状态播报 + 验证码键盘可达」后，实码复查发现三件同为 WCAG AA/A 级、
+且既有守卫（`test_wcag_contrast.py` 判对比度、`test_a11y_*` 判标签存在）都没覆盖的事。
+
+### 1.3.5 输入用途（AA）：补 `autocomplete`
+- 登录页：`username` / `current-password`（原来是 `new-password` 语义缺失，密码管理器不分登录与注册）；动态码沿用既有 `one-time-code`。
+- 注册页：`username` / `email` / `new-password`（确认密码同为 `new-password`，浏览器会把两格当「设置新密码」一次填）。
+- 评论表单昵称补 `nickname`、邮箱补 `email`。
+- **不含验证码**：CAPTCHA 不是用户身份字段，浏览器不该填 —— 守卫按字段白名单断言，不做「所有 input 都要 autocomplete」的全量判定，避免逼出 `autocomplete="off"` 的噪音。
+
+### 表单 `name` 属性（自动填充基础设施）
+- 12 个表单控件全缺 `name`，只有 `id`。`id` 供 `label[for]` / `aria-label` 用，但自动填充与密码管理器认的是 `name`。
+- Vue 的 `v-model` 不需要 `name` 提交，所以这层一直没人补 —— 属**语义基础设施缺口**，不是样式问题。
+- 补齐：登录 3（username / password / code）、注册 5、评论 4、留言 2、侧栏 2。
+
+### 2.4.7 焦点可见（AA）：后台 Markdown 编辑区
+- `.md-pane textarea` 是 `border: none; outline: none` 且无任何替代焦点指示 —— 键盘用户进入编辑区看不到光标落点。
+- admin.css 其余 7 处 `outline: none` 均有 `border-color + box-shadow` 替代，唯独这处漏。
+- 补 `:focus-visible` 内嵌 `outline: 2px solid var(--accent)` + `outline-offset: -2px`：该 textarea 全宽无边框，外扩 box-shadow 会顶破分栏容器。
+
+### 守卫
+新增 `tests/test_a11y_semantics_v601.py`（8 条：5 个组件逐个断言 input 有 name / 登录 autocomplete / 注册 autocomplete 且不得用 current-password / 后台编辑区焦点替代）。
+变异验证三处（去 login autocomplete、去 reg-pass name、删 focus 规则）均变红，恢复后 8 passed。
+
+### 验证
+全量 pytest 见交付报告；ruff 0、lint_debt 256 = 基线、i18n 132 key、vite build 通过（主包 178.71 kB 不变 —— 纯属性不增体积）。
+真实构建产物含 `name`/`autocomplete` 属性。
+
+接口契约不变、无迁移、无表结构变更、无新依赖；前端有改动 → 必须重建。前后台均受影响（admin.css 是后台样式）。
+
 ## v6.0.0（2026-12-05 · 暗色×主题对比度修复 + 表单无障碍）
 
 来源：UI 设计全栈专家团三维度只读审查（视觉 / 体验 / 工程），本轮实施 P0-1 + P0-2；CSP 按用户决策留待下一轮仅去 `unsafe-eval`。

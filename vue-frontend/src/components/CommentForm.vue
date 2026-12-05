@@ -54,15 +54,15 @@
         <button type="button" class="reply-cancel" @click="cancelReply">{{ t("cancel") }}</button>
       </p>
       <label class="sr-only" for="cf-author">{{ t("cf_author") }}</label>
-      <input id="cf-author" v-if="!state.user" type="text" v-model="author" :placeholder="t('cf_author')" :aria-label="t('cf_author')" maxlength="20" required />
+      <input id="cf-author" name="author" autocomplete="nickname" v-if="!state.user" type="text" v-model="author" :placeholder="t('cf_author')" :aria-label="t('cf_author')" maxlength="20" required />
       <label class="sr-only" for="cf-email">{{ t("cf_email") }}</label>
-      <input id="cf-email" type="email" v-model="email" :placeholder="t('cf_email')" :aria-label="t('cf_email')" maxlength="120" :required="emailRequired" />
+      <input id="cf-email" name="email" autocomplete="email" type="email" v-model="email" :placeholder="t('cf_email')" :aria-label="t('cf_email')" maxlength="120" :required="emailRequired" />
       <label class="sr-only" for="cf-content">{{ t("cf_content_label") }}</label>
-      <textarea id="cf-content" v-model="content" :placeholder="t('cf_content')" :aria-label="t('cf_content_label')" maxlength="500" required></textarea>
+      <textarea id="cf-content" name="content" v-model="content" :placeholder="t('cf_content')" :aria-label="t('cf_content_label')" maxlength="500" required></textarea>
       <!-- v3.1.6 可选增强：评论验证码 -->
       <div v-if="captchaEnabled" class="captcha-row">
         <label class="sr-only" for="cf-captcha">{{ t("cf_captcha") }}</label>
-        <input id="cf-captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
+        <input id="cf-captcha" name="captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
         <button type="button" class="captcha-img captcha-refresh" :aria-label="t('captcha_refresh')" @click="refreshCaptcha" :title="t('captcha_refresh')"><img :src="captchaUrl" :alt="t('captcha_refresh')" /></button>
       </div>
       <div>

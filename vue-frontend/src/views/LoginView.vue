@@ -6,7 +6,7 @@
       <form v-if="twofaStep" class="comment-form" @submit.prevent="submit2fa">
         <p class="auth-tip">{{ t("twofa_tip") }}</p>
         <label class="sr-only" for="login-2fa">{{ t("twofa_code") }}</label>
-        <input id="login-2fa" type="text" v-model="twofaCode" :placeholder="t('twofa_code')" :aria-label="t('twofa_code')"
+        <input id="login-2fa" name="code" type="text" v-model="twofaCode" :placeholder="t('twofa_code')" :aria-label="t('twofa_code')"
                inputmode="numeric" autocomplete="one-time-code" maxlength="64" required autofocus />
         <div>
           <button type="submit">{{ t("twofa_verify") }}</button>
@@ -18,9 +18,9 @@
 
       <form v-else class="comment-form" @submit.prevent="submit">
         <label class="sr-only" for="login-user">{{ t("field_username") }}</label>
-        <input id="login-user" type="text" v-model="username" :placeholder="t('field_username')" :aria-label="t('field_username')" required autofocus />
+        <input id="login-user" name="username" autocomplete="username" type="text" v-model="username" :placeholder="t('field_username')" :aria-label="t('field_username')" required autofocus />
         <label class="sr-only" for="login-pass">{{ t("field_password") }}</label>
-        <input id="login-pass" type="password" v-model="password" :placeholder="t('field_password')" :aria-label="t('field_password')" required />
+        <input id="login-pass" name="password" autocomplete="current-password" type="password" v-model="password" :placeholder="t('field_password')" :aria-label="t('field_password')" required />
         <div>
           <button type="submit">{{ t("login") }}</button>
           <span class="comment-status" :class="statusClass" role="status" aria-live="polite" style="margin-left: 10px;">{{ status }}</span>

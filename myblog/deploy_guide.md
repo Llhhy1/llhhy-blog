@@ -1030,6 +1030,8 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
 
+> **v6.1.0 升级要点（表单语义 + 焦点可见）**：**前端有改动 → 必须重建；后端仅 `myblog/static/admin.css` 与两个 SSR 无关，`update.sh` 自动更新，无 `pip install`**。① 前端：`cd vue-frontend && npm ci && npm run build` → 打包覆盖（主包 178.71 kB，与 v6.0.0 同体积）。② 上线核验：登录/注册页用浏览器密码管理器能自动填充用户名与密码（`autocomplete` 生效）、后台 Markdown 编辑区用 Tab 进入时有明显焦点环。**无接口 / 迁移 / 表结构 / 依赖变化；无表结构、无 CSP 变化。**
+
 > **v6.0.0 升级要点（暗色×主题对比度 + 表单无障碍）**：**前端有改动 → 必须重建；后端只有 SSR 模板改动，随 `update.sh` 自动更新，无需 `pip install`（无新依赖）**。① 前端：`cd vue-frontend && npm ci && npm run build` → 打包覆盖（主包 176.31 → 178.71 kB）。② 后端：同步 `myblog/templates/base.html` 与 `myblog/templates/admin/base.html`（accent 注入改 `html:not([data-theme=dark]):root`，theme_css 拆独立规则），随 `update.sh` 自动完成。③ 上线核验：后台登录页在**暗色模式**下链接/按钮可读（对比度修复）、章回主题 + 暗色顶栏可见、登录/注册/评论页输入框有可访问名（Tab 可聚焦并有标签）、验证码可键盘刷新。**无接口 / 迁移 / 表结构 / 依赖变化，gunicorn_conf.py 未动。** ⚠️ 旧 `_vite_build30` 产物不可复用（chunk hash 全变）；CSP 本版去掉 `unsafe-eval`、保留 `unsafe-inline`（`footer_html` 自定义脚本照常工作）；无需改 Nginx。
 
 > **v5.14.0 升级要点（SSE 实时推送 + v5.13.0 依赖升级；从 v5.12.0 直升的只看这一条）**：**前后端都改了，`gunicorn_conf.py` 也变了 —— ⓪①② 必须按顺序做，③ 随 `update.sh` 自动完成，④⑤ 是上线后核验。**

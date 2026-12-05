@@ -5,17 +5,17 @@
       <p class="auth-tip">{{ t("register_tip") }}</p>
       <form class="comment-form" @submit.prevent="submit">
         <label class="sr-only" for="reg-user">{{ t("reg_username") }}</label>
-        <input id="reg-user" type="text" v-model="username" :placeholder="t('reg_username')" :aria-label="t('reg_username')" minlength="2" maxlength="20" required />
+        <input id="reg-user" name="username" autocomplete="username" type="text" v-model="username" :placeholder="t('reg_username')" :aria-label="t('reg_username')" minlength="2" maxlength="20" required />
         <label class="sr-only" for="reg-email">{{ t("reg_email") }}</label>
-        <input id="reg-email" type="email" v-model="email" :placeholder="t('reg_email')" :aria-label="t('reg_email')" />
+        <input id="reg-email" name="email" autocomplete="email" type="email" v-model="email" :placeholder="t('reg_email')" :aria-label="t('reg_email')" />
         <label class="sr-only" for="reg-pass">{{ t("reg_password") }}</label>
-        <input id="reg-pass" type="password" v-model="password" :placeholder="t('reg_password')" :aria-label="t('reg_password')" minlength="8" required />
+        <input id="reg-pass" name="password" autocomplete="new-password" type="password" v-model="password" :placeholder="t('reg_password')" :aria-label="t('reg_password')" minlength="8" required />
         <label class="sr-only" for="reg-confirm">{{ t("reg_confirm") }}</label>
-        <input id="reg-confirm" type="password" v-model="confirm" :placeholder="t('reg_confirm')" :aria-label="t('reg_confirm')" minlength="8" required />
+        <input id="reg-confirm" name="confirm_password" autocomplete="new-password" type="password" v-model="confirm" :placeholder="t('reg_confirm')" :aria-label="t('reg_confirm')" minlength="8" required />
         <!-- v3.1.6 可选增强：注册验证码 -->
         <div v-if="captchaEnabled" class="captcha-row">
           <label class="sr-only" for="reg-captcha">{{ t("cf_captcha") }}</label>
-          <input id="reg-captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
+          <input id="reg-captcha" name="captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
           <button type="button" class="captcha-img captcha-refresh" :aria-label="t('captcha_refresh')" @click="refreshCaptcha" :title="t('captcha_refresh')"><img :src="captchaUrl" :alt="t('captcha_refresh')" /></button>
         </div>
         <div>

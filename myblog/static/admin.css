@@ -2543,3 +2543,12 @@ summary { cursor: pointer; padding: 2px 0; }
   .post-album-card { flex-direction: column; }
   .post-album-cover { flex: 0 0 auto; width: 100%; height: 180px; }
 }
+
+/* v6.1.0 a11y（SC 2.4.7）：.md-pane textarea 原为 border:none + outline:none 且无替代焦点指示，
+   键盘用户进入 Markdown 编辑区看不到光标落点。admin.css 其余 outline:none 均有
+   border-color+box-shadow 替代，唯独这处漏。用内嵌 outline 而非外扩 box-shadow：
+   该 textarea 是全宽无边框设计，外扩会顶破分栏容器。 */
+.md-pane textarea:focus-visible {
+  outline: 2px solid var(--accent, #196ddd);
+  outline-offset: -2px;
+}

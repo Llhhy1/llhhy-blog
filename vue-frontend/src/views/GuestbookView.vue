@@ -6,11 +6,11 @@
 
       <form class="guestbook-form" @submit.prevent="submit" v-if="state.user">
         <label class="sr-only" for="gb-content">{{ t("gb_content_label") }}</label>
-        <textarea id="gb-content" v-model="content" :placeholder="t('gb_content')" :aria-label="t('gb_content_label')" maxlength="500" rows="4" required></textarea>
+        <textarea id="gb-content" name="content" v-model="content" :placeholder="t('gb_content')" :aria-label="t('gb_content_label')" maxlength="500" rows="4" required></textarea>
         <!-- v3.1.6 可选增强：留言验证码 -->
         <div v-if="captchaEnabled" class="captcha-row">
           <label class="sr-only" for="gb-captcha">{{ t("cf_captcha") }}</label>
-          <input id="gb-captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
+          <input id="gb-captcha" name="captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
           <button type="button" class="captcha-img captcha-refresh" :aria-label="t('captcha_refresh')" @click="refreshCaptcha" :title="t('captcha_refresh')"><img :src="captchaUrl" :alt="t('captcha_refresh')" /></button>
         </div>
         <div>

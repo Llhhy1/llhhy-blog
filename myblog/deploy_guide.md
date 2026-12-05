@@ -245,10 +245,13 @@ supervisorctl status
 **验证线上实际并发模型**：
 
 ```bash
-# ① 看启动日志里的 worker 类型（应出现 gthread）
-grep -m1 'Using worker' /www/wwwlogs/python/myblog/gunicorn_error.log
+# ① 看最近一次启动的 worker 类型（应出现 gthread）
+#    必须用 tail -1：grep -m1 取的是日志里最早一条，可能是几个月前的旧启动记录
+grep 'Using worker' /www/wwwlogs/python/myblog/gunicorn_error.log | tail -1
 
-# ② 看每个 worker 进程内的线程数（gthread 下应 > 1）
+# ② 看每个 worker 进程内的 OS 线程数
+#    gthread 线程池按需增长：空闲 2~3 属正常，不必等于配置里的 threads=8；
+#    判据是「配置 threads=8 + 日志 gthread + 并发请求时线程数上升」，不要按固定数值判故障
 for p in $(pgrep -f 'gunicorn.*myblog'); do echo "pid=$p threads=$(ls /proc/$p/task | wc -l)"; done
 ```
 
@@ -1039,7 +1042,7 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 > ① **先同步 `gunicorn_conf.py`（必须在 update.sh 之前）**：该文件在仓库根目录，**不在 `myblog-backend.zip` 里**（`package.py` 只收 `myblog/`），一键更新送不到线上；而 `update.sh` 会用服务器上的**现役**配置重启 gunicorn —— 顺序反了就还是 `threads = 2`，上线后每进程 2 条 SSE 就能把该进程的线程占满。做法：从 tag `v5.14.0` 取 raw 文件覆盖到 `/www/wwwroot/myblog/gunicorn_conf.py`，核对 `sha256sum` 前缀为 `ab15a290`，并 `python -c "import ast; ast.parse(open('/www/wwwroot/myblog/gunicorn_conf.py').read())"`。
 > ② 跑 `update.sh`：它会 `pip install -r requirements.txt`（gunicorn 22.0.0 → 27.0.1、markdown 3.11.2 → 3.11.3）并「停 → 起」gunicorn；新配置为 `workers=4 / threads=8 / gthread / timeout=120 / graceful_timeout=10`。
 > ③ 前端随 zip 覆盖（`update.sh` 覆盖前端那一步自动完成；构建机须先 `npm ci && npm run build`，Node ≥ 22.12）。
-> ④ 核验：`pip show gunicorn` 为 27.0.1；`grep -m1 'Using worker' gunicorn_error.log` 为 gthread；每个 worker 进程线程数 ≥ 9；后台左下角 v5.14.0；首页、任一文章页、后台登录正常。
+> ④ 核验：`pip show gunicorn` 为 27.0.1；`grep 'Using worker' gunicorn_error.log | tail -1` 为 gthread（**不要用 `grep -m1`**，它会取到几个月前的历史启动记录）；`gunicorn_conf.py` 中 `threads = 8`；后台左下角 v5.14.0；首页、任一文章页、后台登录正常。**线程数判据**：gthread 线程池按需增长，**空闲时每 worker 只有 2~3 个 OS 线程属正常**（2026-11-29 上线实测），8 条并发 SSE 时会增长（实测 3/3/6/5）；不要按「每 worker ≥ 9」这类固定数值判故障，真正判据是 `threads = 8` 配置 + `Using worker: gthread` + 并发时线程增长 + SSE 首帧 `event: ready`。
 > ⑤ **公网 SSE 实测**（本站前置 EdgeOne，`X-Accel-Buffering: no` 只对 Nginx 生效）：`curl -sN -D - --max-time 8 https://你的域名/api/realtime/stream` 应为 `200`、`content-type: text/event-stream`、**无 `content-encoding`**，2 秒内出现 `event: ready`，之后每 15 秒一帧 `event: hb`；浏览器 Network 里有一条 pending 的 `realtime/stream`，且 65 秒内不再出现 `/api/stats/online` 轮询。若 CDN 缓冲或断流，前端会在 3 次失败内退回轮询（在线数与通知仍会更新），不白屏、不报错。
 > **无迁移、无表结构变化、`update.sh` 未动、Nginx 无需改动。新增 1 条接口（`GET /api/realtime/stream`，176 → 177）。**
 > ⚠️ 停机：gunicorn 27 的 gthread 收到 TERM 后会等在途连接（SSE 算在途）满 `graceful_timeout`（现为 10 秒）才退出；客户端会自动重连。

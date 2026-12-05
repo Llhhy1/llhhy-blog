@@ -58,7 +58,8 @@ def test_frontend_has_no_runtime_eval_dependency():
     sources += list(src.rglob("*.js")) + list(src.rglob("*.vue"))
     build = root / "vue-frontend" / "_vite_build30" / "assets"
     if build.exists():
-        sources += [p for p in build.glob("*.js") if "index-" in p.name]
+        # 全量扫所有 chunk：只查 index-*.js 会漏掉 vendor 与动态 import 分块
+        sources += sorted(build.glob("*.js"))
     for p in sources:
         text = p.read_text(encoding="utf-8", errors="replace")
         # 注释里的说明不算依赖；只看实际调用形态

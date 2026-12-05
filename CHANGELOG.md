@@ -47,7 +47,7 @@ v6.0.0 补齐了「可访问名 + 状态播报 + 验证码键盘可达」后，�
 ### P0-1 暗色 × 主题包交叉态对比度（三处实算低于 AA）
 - **后台 / SSR 登录页**：`--accent` 亮色值注入写在 tokens.css 之后，同特异性但更晚，把暗色 accent 覆盖成亮色 —— 链接实测 3.91:1（默认蓝）/ 3.23:1（章回朱砂），按钮同理。修法：两个 SSR 模板改为 `html:not([data-theme=dark]):root { --accent: ... }`（复用项目 v3.17.1 的 `theme_nav_css` 现成范式，**无引号**防 Jinja autoescape）；`theme_css`（radius/font-size）拆到独立 `:root` 规则，避免暗色下丢失用户圆角/字号设置（二阶效应已处置）。
 - **章回 × 暗色顶栏**：纸底墨色 `--zh-paper-fg` 无 data-theme 分支，落暗底只有 1.31:1。补 `:root[data-layout="chapter"][data-theme="dark"]:has(...)` 分支，文字走 `--zh-ink-fg`、hover 走暗朱砂（derive_dark 实算 5.86:1）。
-- **朱砂印章**：`--accent + #fff` 在暗色 accent 提亮后只有 3.28:1。改固定实底 `--zh-seal + --zh-paper`（不随明暗翻转），与其他朱砂印记同语言。
+- **朱砂印章**：`--accent + #fff` 在暗色 accent 提亮后只有 3.28:1。底色保留 `--accent`（DESIGN.md 把印章算「强调色四类落点」之一，改固定色会掉指标），前景字改走 `--on-accent`：暗色下是深字 `#0b0f14`（实算 5.87~6.04:1），亮色下仍是白字，明暗双向达标。
 - **新增守卫** `tests/test_dark_theme_cross_v5140.py`（5 条）：三处交叉态 + 暗色 accent AA 实算 + 印章实底；三处分别变异回旧值均变红、恢复后全绿。既有 `test_chapter_paper_v5120.py` 按语义排除暗色分支（暗底不属「纸底墨字」），原断言强度不变。
 
 ### P0-2 表单无障碍与 i18n

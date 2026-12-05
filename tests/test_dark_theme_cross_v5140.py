@@ -98,7 +98,7 @@ def test_seal_foreground_is_aa_in_dark():
     assert "background: var(--accent" in block, "印章底色应保留 --accent（设计指标）"
     # 关键是前景字：暗色 accent 提亮后白字 3.28:1，必须走 --on-accent 深字
     assert "color: var(--on-accent" in block, "印章字须走 --on-accent（实算 5.87~6.04:1）"
-    assert re.search(r"color://s*#fff//b", block) is None, "印章白字在暗色 accent 下只有 3.28:1"
+    assert re.search(r"color:\s*#fff\b", block) is None, "印章白字在暗色 accent 下只有 3.28:1"
 
 
 def test_seal_fixed_colors_are_aa():

@@ -2,21 +2,23 @@
   <div class="layout">
     <div class="content">
       <h1 class="page-title">留言墙</h1>
-      <p class="empty" v-if="!state.user">登录后也可以在这里留言哦～</p>
+      <p class="empty" v-if="!state.user">{{ t("guestbook_tip") }}</p>
 
       <form class="guestbook-form" @submit.prevent="submit" v-if="state.user">
-        <textarea v-model="content" placeholder="写点什么留给站长…（必填，500 字内）" maxlength="500" rows="4" required></textarea>
+        <label class="sr-only" for="gb-content">{{ t("gb_content_label") }}</label>
+        <textarea id="gb-content" name="content" v-model="content" :placeholder="t('gb_content')" :aria-label="t('gb_content_label')" maxlength="500" rows="4" required></textarea>
         <!-- v3.1.6 可选增强：留言验证码 -->
         <div v-if="captchaEnabled" class="captcha-row">
-          <input type="text" v-model="captcha" placeholder="验证码（不区分大小写）" maxlength="4" required />
-          <img :src="captchaUrl" alt="验证码" class="captcha-img" @click="refreshCaptcha" title="点击刷新" />
+          <label class="sr-only" for="gb-captcha">{{ t("cf_captcha") }}</label>
+          <input id="gb-captcha" name="captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
+          <button type="button" class="captcha-img captcha-refresh" :aria-label="t('captcha_refresh')" @click="refreshCaptcha" :title="t('captcha_refresh')"><img :src="captchaUrl" :alt="t('captcha_refresh')" /></button>
         </div>
         <div>
-          <button type="submit">发送留言</button>
-          <span :class="'comment-status ' + statusClass" style="margin-left:10px;">{{ status }}</span>
+          <button type="submit">{{ t("gb_submit") }}</button>
+          <span :class="'comment-status ' + statusClass" role="status" aria-live="polite" style="margin-left:10px;">{{ status }}</span>
         </div>
       </form>
-      <p v-else class="hint">前往 <router-link to="/login">登录</router-link> 后留言。</p>
+      <p v-else class="hint">{{ t("guestbook_login_hint_a") }} <router-link to="/login">{{ t("login") }}</router-link> {{ t("guestbook_login_hint_b") }}</p>
 
       <div class="guestbook-list">
         <div v-for="g in items" :key="g.id" class="guestbook-item">
@@ -34,7 +36,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { apiGet, apiPost } from "../lib/api.js";
-import { state } from "../store.js";
+import { state, t } from "../store.js";
 import Sidebar from "../components/Sidebar.vue";
 
 const items = ref([]);

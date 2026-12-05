@@ -1005,6 +1005,42 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R184 · v6.1.0（表单语义 + 焦点可见）安全审查
+
+改动面：5 个 Vue 组件补 `name` / `autocomplete` 属性、`admin.css` 补 1 条 `:focus-visible` 规则、1 个新守卫文件、文档。
+
+| 维度 | 结论 |
+|---|---|
+| 数据外泄 | 无。`name` / `autocomplete` 是纯客户端提示，浏览器据此填充但不回传服务器；代码里没有任何地方读取这些属性值并发送 |
+| 自动填充风险 | `autocomplete` 会让浏览器代填密码 —— 这是**用户自己控制**的浏览器行为，属于标准能力，不构成服务端风险；未使用 `autocomplete="off"` 抑制（那反而妨碍密码管理器） |
+| XSS | 无新增插值 / `v-html` / 内联脚本；纯属性与 CSS |
+| CSP | 未改动（沿用 v6.0.0：无 `unsafe-eval`、保留 `unsafe-inline`） |
+| 权限 / 路由 / 数据 | 未触及 |
+| 表单提交 | `name` 不改变 `v-model` 行为，不新增提交字段；后端接口契约零变化 |
+| CSS | 仅 1 条 `:focus-visible` 规则，无 `expression()` / `url()` 等可执行面 |
+| 依赖 | 无新增 |
+
+结论：安全面**中性**（纯语义与样式，无攻击面变化）；无障碍面改善（SC 1.3.5 / 2.4.7）。
+
+## R183 · v6.0.0（暗色×主题对比度 + 表单无障碍）安全审查
+
+审查范围：本轮改动 12 文件（模板 2 / CSS 1 / Vue 组件 5 / i18n 1 / 守卫 2 / 文档）。只读审查结论来自 UI 专家团，本条覆盖**修复后**的安全面复核。
+
+| 维度 | 结论 |
+|---|---|
+| XSS / 输出转义 | 无新增 v-html / innerHTML；i18n 词条走 `t()` 文本插值，Vue 默认转义。验证码按钮内 `<img :src>` 沿用原 URL，无新外部输入面 |
+| CSP | **v6.0.0 同轮已处置**：去掉 `unsafe-eval`（前端 Vue 3.5 runtime-only、源码与产物零 eval/new Function，由 `test_csp_no_eval_v600.py` 守卫 + 变异验证锁死）；**保留 `unsafe-inline`** —— 它是 `footer_html`（v5.4.5 超管可信能力）与后台 SSR 模板的依赖，用户明确决策不删。净效果：攻击面缩小、产品功能不回退 |
+| CSS 注入 | accent 注入仍是 `validate_accent()` 洗过的亮色值，只是加了 `html:not([data-theme=dark])` 限定；`theme_css`（radius/font-size）拆到独立 `:root`，未引入新注入点 |
+| 权限 / 后台 | 未改任何权限判断、路由守卫或后台操作；两个 SSR 模板只改 CSS 选择器 |
+| 数据 / schema | 无 DB 读写、无迁移、无新字段 |
+| 表单输入 | 仅加 aria-label / label / aria-live 与键盘可达包装；maxlength/required/minlength 等约束未削弱；验证码刷新仍走原接口 |
+| 无障碍安全面 | 验证码从 img 改 button（type=button），不会误提交表单；focus-visible 环不引入脚本 |
+| 依赖 | 无新增依赖 |
+| 原有守卫 | `test_chapter_paper_v5120.py` 按语义排除暗色分支（暗底不属纸底墨字），原断言强度不变；新守卫 5 条变异验证通过 |
+| 残余风险 | 暗色分支的 `--zh-ink-fg` / `--zh-seal-dark` 用固定回退值，第三方主题包若未声明 palette 会走回退（可读性已实算 AA）；未做真机读屏实跑，建议 NVDA/VoiceOver 复核 |
+
+结论：安全面**改善**（无障碍与键盘可达性提升；CSP 去 eval 缩小攻击面，inline 保留是已记录的有意取舍）。
+
 ## R182 · v5.14.0 合并发版前独立复审（架构评审 + QA 独立回归）
 
 **复审对象**：PR #47 头提交 `bdca7f8`（含 `582361d` v5.13.0）。R180 / R181 是 PR 作者的自审计；本轮由未参与编写的架构师与 QA 独立进行，结论用于决定能否合并并上线。PR 此前没有任何人工评审记录，`mergeable_state=clean` 与 CI 6/6 只说明可合并、流水线通过。

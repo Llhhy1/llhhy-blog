@@ -101,6 +101,9 @@ def test_纸底成立且顶栏不再用图上白字():
     assert "color: #fff" not in code, "纸底上仍有白字规则"
     assert "text-shadow: 0 1px" not in code, "图上白字的文字阴影残留"
     nav_rules = [s.strip() for s in re.findall(r"([^{}]+)\{", code) if ":has(" in s]
+    # v6.0.0：暗色分支走 --zh-ink-fg / 暗朱砂，不属于「纸底墨字」语义，
+    # 由 test_dark_theme_cross_v5140.py 单独守卫，此处排除避免口径冲突。
+    nav_rules = [s for s in nav_rules if '[data-theme="dark"]' not in s]
     nav_targets = [s for s in nav_rules if ".logo" in s or "nav > a" in s or "toggle" in s]
     base = [s for s in nav_targets if ":hover" not in s]
     hover = [s for s in nav_targets if ":hover" in s]

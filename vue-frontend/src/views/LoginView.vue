@@ -1,32 +1,35 @@
 <template>
   <div class="container">
     <div class="auth-box">
-      <h1 class="page-title">登录</h1>
+      <h1 class="page-title">{{ t("login") }}</h1>
       <!-- v3.21.0 2FA：第一步通过后切换为「输入动态码」，不再显示账号密码表单 -->
       <form v-if="twofaStep" class="comment-form" @submit.prevent="submit2fa">
-        <p class="auth-tip">此账号已启用两步验证，请输入验证器 App 显示的 6 位动态码（或恢复码）。</p>
-        <input type="text" v-model="twofaCode" placeholder="6 位动态码 / 恢复码"
+        <p class="auth-tip">{{ t("twofa_tip") }}</p>
+        <label class="sr-only" for="login-2fa">{{ t("twofa_code") }}</label>
+        <input id="login-2fa" name="code" type="text" v-model="twofaCode" :placeholder="t('twofa_code')" :aria-label="t('twofa_code')"
                inputmode="numeric" autocomplete="one-time-code" maxlength="64" required autofocus />
         <div>
-          <button type="submit">验证并登录</button>
+          <button type="submit">{{ t("twofa_verify") }}</button>
           <button type="button" class="oauth-btn" style="margin-left:8px;width:auto;display:inline-block;"
-                  @click="cancel2fa">取消</button>
-          <span class="comment-status" :class="statusClass" style="margin-left: 10px;">{{ status }}</span>
+                  @click="cancel2fa">{{ t("cancel") }}</button>
+          <span class="comment-status" :class="statusClass" role="status" aria-live="polite" style="margin-left: 10px;">{{ status }}</span>
         </div>
       </form>
 
       <form v-else class="comment-form" @submit.prevent="submit">
-        <input type="text" v-model="username" placeholder="用户名" required autofocus />
-        <input type="password" v-model="password" placeholder="密码" required />
+        <label class="sr-only" for="login-user">{{ t("field_username") }}</label>
+        <input id="login-user" name="username" autocomplete="username" type="text" v-model="username" :placeholder="t('field_username')" :aria-label="t('field_username')" required autofocus />
+        <label class="sr-only" for="login-pass">{{ t("field_password") }}</label>
+        <input id="login-pass" name="password" autocomplete="current-password" type="password" v-model="password" :placeholder="t('field_password')" :aria-label="t('field_password')" required />
         <div>
-          <button type="submit">登录</button>
-          <span class="comment-status" :class="statusClass" style="margin-left: 10px;">{{ status }}</span>
+          <button type="submit">{{ t("login") }}</button>
+          <span class="comment-status" :class="statusClass" role="status" aria-live="polite" style="margin-left: 10px;">{{ status }}</span>
         </div>
       </form>
       <p v-if="state.user" class="auth-tip" style="color: var(--accent);">
         ✅ 已登录：{{ state.user.username }}（{{ state.user.role_label }}）
       </p>
-      <p class="auth-tip">还没有账号？<router-link to="/register">注册一个</router-link></p>
+      <p class="auth-tip">{{ t("no_account") }}<router-link to="/register">{{ t("register_link") }}</router-link></p>
       <p class="auth-tip" v-if="state.user">
         快捷入口：<a :href="state.user.is_admin ? '/admin' : '/admin/post/new'">进入写作后台 →</a>
       </p>

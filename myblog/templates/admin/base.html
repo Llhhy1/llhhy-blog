@@ -7,7 +7,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}?v={{ admin_css_v }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='admin-pages.css') }}?v={{ admin_css_v }}">
   <style>
-    :root { --accent: {{ accent_hex }}; {{ theme_css }} }
+    html:not([data-theme=dark]):root { --accent: {{ accent_hex }} }
+    :root { {{ theme_css }} }
     {{ theme_nav_css }}
   </style>
   {% if custom_css %}<style id="site-custom-css">{{ custom_css | safe }}</style>{% endif %}

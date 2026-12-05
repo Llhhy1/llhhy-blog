@@ -1,24 +1,29 @@
 <template>
   <div class="container">
     <div class="auth-box">
-      <h1 class="page-title">注册账号</h1>
-      <p class="auth-tip">注册后可登录评论，昵称会显示在评论里。</p>
+      <h1 class="page-title">{{ t("register_title") }}</h1>
+      <p class="auth-tip">{{ t("register_tip") }}</p>
       <form class="comment-form" @submit.prevent="submit">
-        <input type="text" v-model="username" placeholder="用户名（2-20 字符）" minlength="2" maxlength="20" required />
-        <input type="email" v-model="email" placeholder="邮箱（可选）" />
-        <input type="password" v-model="password" placeholder="密码（至少 8 位，含字母和数字）" minlength="8" required />
-        <input type="password" v-model="confirm" placeholder="确认密码" minlength="8" required />
+        <label class="sr-only" for="reg-user">{{ t("reg_username") }}</label>
+        <input id="reg-user" name="username" autocomplete="username" type="text" v-model="username" :placeholder="t('reg_username')" :aria-label="t('reg_username')" minlength="2" maxlength="20" required />
+        <label class="sr-only" for="reg-email">{{ t("reg_email") }}</label>
+        <input id="reg-email" name="email" autocomplete="email" type="email" v-model="email" :placeholder="t('reg_email')" :aria-label="t('reg_email')" />
+        <label class="sr-only" for="reg-pass">{{ t("reg_password") }}</label>
+        <input id="reg-pass" name="password" autocomplete="new-password" type="password" v-model="password" :placeholder="t('reg_password')" :aria-label="t('reg_password')" minlength="8" required />
+        <label class="sr-only" for="reg-confirm">{{ t("reg_confirm") }}</label>
+        <input id="reg-confirm" name="confirm_password" autocomplete="new-password" type="password" v-model="confirm" :placeholder="t('reg_confirm')" :aria-label="t('reg_confirm')" minlength="8" required />
         <!-- v3.1.6 可选增强：注册验证码 -->
         <div v-if="captchaEnabled" class="captcha-row">
-          <input type="text" v-model="captcha" placeholder="验证码（不区分大小写）" maxlength="4" required />
-          <img :src="captchaUrl" alt="验证码" class="captcha-img" @click="refreshCaptcha" title="点击刷新" />
+          <label class="sr-only" for="reg-captcha">{{ t("cf_captcha") }}</label>
+          <input id="reg-captcha" name="captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
+          <button type="button" class="captcha-img captcha-refresh" :aria-label="t('captcha_refresh')" @click="refreshCaptcha" :title="t('captcha_refresh')"><img :src="captchaUrl" :alt="t('captcha_refresh')" /></button>
         </div>
         <div>
-          <button type="submit">注册</button>
-          <span class="comment-status" :class="statusClass" style="margin-left: 10px;">{{ status }}</span>
+          <button type="submit">{{ t("register") }}</button>
+          <span class="comment-status" :class="statusClass" role="status" aria-live="polite" style="margin-left: 10px;">{{ status }}</span>
         </div>
       </form>
-      <p class="auth-tip">已有账号？<router-link to="/login">去登录</router-link></p>
+      <p class="auth-tip">{{ t("has_account") }}<router-link to="/login">{{ t("go_login") }}</router-link></p>
     </div>
   </div>
 </template>
@@ -26,7 +31,7 @@
 <script setup>
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { register } from "../store.js";
+import { register, t } from "../store.js";
 import { apiGet } from "../lib/api.js";
 
 const router = useRouter();

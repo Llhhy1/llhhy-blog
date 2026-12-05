@@ -62,12 +62,16 @@ def security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    # CSP：default-src 'self'；script/style 允许内联（后台模板 + Vue 产物）；img/connect/media 放宽；
+    # CSP：default-src 'self'；script/style 允许内联（后台模板 + Vue 产物 + v5.4.5 起
+    # footer_html 超管自定义脚本，故 unsafe-inline 必须保留）；img/connect/media 放宽；
     # 不允许 frame 嵌套（配合 X-Frame-Options）；font 同源。
+    # v6.0.0：去掉 unsafe-eval —— 前端 Vue 3.5 走 runtime-only 构建、源码与产物
+    # 均无 eval/new Function（由 test_csp_no_eval_v600.py 守卫），去掉后功能零回退，
+    # 但能拦截 eval 类注入。inline 保留是有意取舍，勿顺手删除。
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "script-src 'self' 'unsafe-inline'; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob: https:; "
         "connect-src 'self' https:; "

@@ -9,6 +9,64 @@
 > v4.7.0 ~ v4.8.3 → `docs/archive/CHANGELOG_v4.7.0-v4.8.3.md`（v5.14.0 因体积守卫触发，搬走最老十三个版本段）。
 > 本文件从 **v4.8.4** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v6.1.0（2026-12-05 · 表单语义与焦点可见性）
+
+v6.0.0 补齐了「可访问名 + 状态播报 + 验证码键盘可达」后，实码复查发现三件同为 WCAG AA/A 级、
+且既有守卫（`test_wcag_contrast.py` 判对比度、`test_a11y_*` 判标签存在）都没覆盖的事。
+
+### 1.3.5 输入用途（AA）：补 `autocomplete`
+- 登录页：`username` / `current-password`（原来是 `new-password` 语义缺失，密码管理器不分登录与注册）；动态码沿用既有 `one-time-code`。
+- 注册页：`username` / `email` / `new-password`（确认密码同为 `new-password`，浏览器会把两格当「设置新密码」一次填）。
+- 评论表单昵称补 `nickname`、邮箱补 `email`。
+- **不含验证码**：CAPTCHA 不是用户身份字段，浏览器不该填 —— 守卫按字段白名单断言，不做「所有 input 都要 autocomplete」的全量判定，避免逼出 `autocomplete="off"` 的噪音。
+
+### 表单 `name` 属性（自动填充基础设施）
+- 12 个表单控件全缺 `name`，只有 `id`。`id` 供 `label[for]` / `aria-label` 用，但自动填充与密码管理器认的是 `name`。
+- Vue 的 `v-model` 不需要 `name` 提交，所以这层一直没人补 —— 属**语义基础设施缺口**，不是样式问题。
+- 补齐：登录 3（username / password / code）、注册 5、评论 4、留言 2、侧栏 2。
+
+### 2.4.7 焦点可见（AA）：后台 Markdown 编辑区
+- `.md-pane textarea` 是 `border: none; outline: none` 且无任何替代焦点指示 —— 键盘用户进入编辑区看不到光标落点。
+- admin.css 其余 7 处 `outline: none` 均有 `border-color + box-shadow` 替代，唯独这处漏。
+- 补 `:focus-visible` 内嵌 `outline: 2px solid var(--accent)` + `outline-offset: -2px`：该 textarea 全宽无边框，外扩 box-shadow 会顶破分栏容器。
+
+### 守卫
+新增 `tests/test_a11y_semantics_v601.py`（8 条：5 个组件逐个断言 input 有 name / 登录 autocomplete / 注册 autocomplete 且不得用 current-password / 后台编辑区焦点替代）。
+变异验证三处（去 login autocomplete、去 reg-pass name、删 focus 规则）均变红，恢复后 8 passed。
+
+### 验证
+全量 pytest 见交付报告；ruff 0、lint_debt 256 = 基线、i18n 132 key、vite build 通过（主包 178.71 kB 不变 —— 纯属性不增体积）。
+真实构建产物含 `name`/`autocomplete` 属性。
+
+接口契约不变、无迁移、无表结构变更、无新依赖；前端有改动 → 必须重建。前后台均受影响（admin.css 是后台样式）。
+
+## v6.0.0（2026-12-05 · 暗色×主题对比度修复 + 表单无障碍）
+
+来源：UI 设计全栈专家团三维度只读审查（视觉 / 体验 / 工程），本轮实施 P0-1 + P0-2；CSP 按用户决策留待下一轮仅去 `unsafe-eval`。
+
+### P0-1 暗色 × 主题包交叉态对比度（三处实算低于 AA）
+- **后台 / SSR 登录页**：`--accent` 亮色值注入写在 tokens.css 之后，同特异性但更晚，把暗色 accent 覆盖成亮色 —— 链接实测 3.91:1（默认蓝）/ 3.23:1（章回朱砂），按钮同理。修法：两个 SSR 模板改为 `html:not([data-theme=dark]):root { --accent: ... }`（复用项目 v3.17.1 的 `theme_nav_css` 现成范式，**无引号**防 Jinja autoescape）；`theme_css`（radius/font-size）拆到独立 `:root` 规则，避免暗色下丢失用户圆角/字号设置（二阶效应已处置）。
+- **章回 × 暗色顶栏**：纸底墨色 `--zh-paper-fg` 无 data-theme 分支，落暗底只有 1.31:1。补 `:root[data-layout="chapter"][data-theme="dark"]:has(...)` 分支，文字走 `--zh-ink-fg`、hover 走暗朱砂（derive_dark 实算 5.86:1）。
+- **朱砂印章**：`--accent + #fff` 在暗色 accent 提亮后只有 3.28:1。底色保留 `--accent`（DESIGN.md 把印章算「强调色四类落点」之一，改固定色会掉指标），前景字改走 `--on-accent`：暗色下是深字 `#0b0f14`（实算 5.87~6.04:1），亮色下仍是白字，明暗双向达标。
+- **新增守卫** `tests/test_dark_theme_cross_v5140.py`（5 条）：三处交叉态 + 暗色 accent AA 实算 + 印章实底；三处分别变异回旧值均变红、恢复后全绿。既有 `test_chapter_paper_v5120.py` 按语义排除暗色分支（暗底不属「纸底墨字」），原断言强度不变。
+
+### P0-2 表单无障碍与 i18n
+- CommentForm / LoginView / RegisterView / GuestbookView / Sidebar：所有 input/textarea 补 `label.sr-only` + `aria-label`（placeholder 不再当唯一标签）；状态容器补 `role="status" aria-live="polite"`；验证码 `<img @click>` 改 `<button><img></button>` 包装（键盘可达 + focus-visible 环）。
+- 核心流程文案（登录/注册/评论/留言/两步验证）全部走 `t()`；i18n 词典 zh/en 各补 30 key（102 → 132），缺键回退中文机制不变。
+- `global.css` 补 `.sr-only` 工具类与验证码按钮样式。
+- 修复一次 zh 词典块边界错误（新 keys 插在 zh 闭合之后导致 zh 读不到）——i18n 守卫当场抓出并已修正。
+
+### P0-3 CSP 去掉 unsafe-eval（保留 unsafe-inline）
+- 按用户决策收敛专家建议：专家建议「前后台分离 CSP + 去 inline/eval」，但 `unsafe-inline` 是 v5.4.5 起 `footer_html`（超管可写任意 JS 到页脚，产品明确要求）与后台 SSR 模板的运行依赖，简单删除会直接打断产品功能。故只去 `unsafe-eval`。
+- 取证：前端 Vue 3.5 走 runtime-only 构建，源码与构建产物均零 `eval` / `new Function` —— 去 eval 功能零回退。
+- 新守卫 `tests/test_csp_no_eval_v600.py`（4 条）：eval 必须消失 / inline 必须保留 / 其余 9 条 CSP 指令不变 / 前端无 eval 依赖；变异验证改回 unsafe-eval 立即变红。
+- 真实验证：`/login` 响应头实际输出 `script-src 'self' 'unsafe-inline'`（无 eval），页面 200 正常。
+
+### 验证
+新增守卫 5 条 + 既有章回守卫 15 passed；全量 pytest **1599 passed / 1 skipped / 0 failed**（1600 收集，含新增 5 条守卫）；ruff 0、lint_debt 256=基线、i18n 132 key 通过、vite build 通过（主包 178.71 kB，+2.4 kB）。真实 Jinja 渲染验证：`/login` 输出 `html:not([data-theme=dark]):root { --accent: #196ddd }`，theme_css 独立规则保留。
+
+接口契约不变、无迁移、无新依赖、无表结构变更；前端有改动 → 必须重建。CSP 未动（用户决策：下一轮只去 `unsafe-eval`，`unsafe-inline` 是 `footer_html` 产品功能依赖，不能简单删除）。
+
 ## v5.14.0（2026-11-29 发版 · SSE 实时推送：通知 / 待审计数 / 在线人数；含 v5.13.0 依赖升级）
 
 站内通知此前**只有点开铃铛面板才拉一次**，红点不会自己更新；后台待审角标要刷新页面才变；在线人数 60 秒轮询。本版用一条 SSE 长连接同时替换这三条轮询路径。**新增 1 条接口（176 → 177）、无迁移、无新依赖、无表结构变化。**

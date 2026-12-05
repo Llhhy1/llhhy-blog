@@ -51,19 +51,23 @@
     <form class="comment-form" autocomplete="off" @submit.prevent="submit">
       <p v-if="replyingTo" class="replying-tip">
         回复 @{{ replyingTo.author }}
-        <button type="button" class="reply-cancel" @click="cancelReply">取消</button>
+        <button type="button" class="reply-cancel" @click="cancelReply">{{ t("cancel") }}</button>
       </p>
-      <input v-if="!state.user" type="text" v-model="author" placeholder="昵称（必填，2-20 字）" maxlength="20" required />
-      <input type="email" v-model="email" placeholder="邮箱（仅用于头像，不会公开）" maxlength="120" :required="emailRequired" />
-      <textarea v-model="content" placeholder="说点什么…（必填，2-500 字）" maxlength="500" required></textarea>
+      <label class="sr-only" for="cf-author">{{ t("cf_author") }}</label>
+      <input id="cf-author" v-if="!state.user" type="text" v-model="author" :placeholder="t('cf_author')" :aria-label="t('cf_author')" maxlength="20" required />
+      <label class="sr-only" for="cf-email">{{ t("cf_email") }}</label>
+      <input id="cf-email" type="email" v-model="email" :placeholder="t('cf_email')" :aria-label="t('cf_email')" maxlength="120" :required="emailRequired" />
+      <label class="sr-only" for="cf-content">{{ t("cf_content_label") }}</label>
+      <textarea id="cf-content" v-model="content" :placeholder="t('cf_content')" :aria-label="t('cf_content_label')" maxlength="500" required></textarea>
       <!-- v3.1.6 可选增强：评论验证码 -->
       <div v-if="captchaEnabled" class="captcha-row">
-        <input type="text" v-model="captcha" placeholder="验证码（不区分大小写）" maxlength="4" required />
-        <img :src="captchaUrl" alt="验证码" class="captcha-img" @click="refreshCaptcha" title="点击刷新" />
+        <label class="sr-only" for="cf-captcha">{{ t("cf_captcha") }}</label>
+        <input id="cf-captcha" type="text" v-model="captcha" :placeholder="t('cf_captcha')" :aria-label="t('cf_captcha')" maxlength="4" required />
+        <button type="button" class="captcha-img captcha-refresh" :aria-label="t('captcha_refresh')" @click="refreshCaptcha" :title="t('captcha_refresh')"><img :src="captchaUrl" :alt="t('captcha_refresh')" /></button>
       </div>
       <div>
-        <button type="submit">提交{{ replyingTo ? "回复" : "评论" }}</button>
-        <span class="comment-status" :class="statusClass" style="margin-left: 10px;">{{ status }}</span>
+        <button type="submit">{{ replyingTo ? t("reply_submit") : t("comment_submit") }}</button>
+        <span class="comment-status" :class="statusClass" role="status" aria-live="polite" style="margin-left: 10px;">{{ status }}</span>
       </div>
     </form>
   </section>
@@ -73,7 +77,7 @@
 import { ref, computed, onMounted } from "vue";
 import { apiGet, apiPost } from "../lib/api.js";
 import { toastErr } from "../lib/toast.js";
-import { state } from "../store.js";
+import { state, t } from "../store.js";
 
 const props = defineProps({ slug: String, comments: { type: Array, default: () => [] } });
 const author = ref("");

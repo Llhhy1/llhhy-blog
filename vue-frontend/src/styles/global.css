@@ -1837,7 +1837,9 @@ body { text-rendering: optimizeLegibility; }
   position: absolute; left: -6vw; top: 0;
   writing-mode: vertical-rl; display: inline-block;
   margin: 0; padding: 24px 11px; border: 0; border-radius: 2px;
-  background: var(--accent, #a8442a); color: #fff;
+  /* v6.0.0 P0-1c：暗色 accent 被提亮后白字只有 3.28:1，改用 --on-accent
+     深字（实算 5.87~6.04:1）；保留 --accent 底以维持 DESIGN.md 强调色落点指标。 */
+  background: var(--accent, #a8442a); color: var(--on-accent, #130d0b);
   font-size: var(--type-xlg, 20px); letter-spacing: .5em;
   box-shadow: 0 14px 44px rgba(0,0,0,.38);
 }
@@ -1956,6 +1958,18 @@ body { text-rendering: optimizeLegibility; }
 :root[data-layout="chapter"]:has(.home-cover.has-wall) .site-header .site-toolbox-toggle:hover {
   color: var(--zh-seal, #a8442a); opacity: 1;
 }
+/* v6.0.0 P0-1b：暗色 × 章回 —— 纸底墨色规则会落到暗底上只有 1.31:1，
+   这里补同构分支把顶栏文字翻成亮墨色。多一个 [data-theme] 属性选择器，
+   特异性高于上面的纸底规则，无需 !important。 */
+:root[data-layout="chapter"][data-theme="dark"]:has(.home-cover.has-wall) .site-header .logo,
+:root[data-layout="chapter"][data-theme="dark"]:has(.home-cover.has-wall) .site-header > .container > nav > a,
+:root[data-layout="chapter"][data-theme="dark"]:has(.home-cover.has-wall) .site-header .site-toolbox-toggle {
+  color: var(--zh-ink-fg, #e8e4d9); text-shadow: none;
+}
+:root[data-layout="chapter"][data-theme="dark"]:has(.home-cover.has-wall) .site-header > .container > nav > a:hover,
+:root[data-layout="chapter"][data-theme="dark"]:has(.home-cover.has-wall) .site-header .site-toolbox-toggle:hover {
+  color: var(--zh-seal-dark, #d97055); opacity: 1;
+}
 :root[data-layout="chapter"] .home-cover.has-wall .hcs-item {
   background: var(--zh-paper-card, #fff);
   border: 1px solid var(--zh-paper-line, #ddd8cc);
@@ -2033,3 +2047,23 @@ body { text-rendering: optimizeLegibility; }
   }
 }
 /* ==== v5.12.0 CHAPTER PAPER LAYER END ====================================== */
+
+/* ==== v6.0.0 P0-2 表单无障碍：sr-only 标签 + 验证码按钮包装 =================== */
+/* 视觉隐藏但对读屏可见：label 提供可访问名，placeholder 不当标签用。 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+/* 验证码从 <img @click> 改成 <button><img></button>：button 可键盘聚焦，
+   外框样式沿用 .captcha-img，内层 img 撑满且不再单独响应点击。 */
+button.captcha-img {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; flex-shrink: 0;
+}
+button.captcha-img img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: inherit;
+}
+button.captcha-img:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+/* ==== v6.0.0 P0-2 END ========================================================= */

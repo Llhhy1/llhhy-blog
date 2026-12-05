@@ -8,6 +8,8 @@ sha256.txt.sig
 data/
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 
 # Python
 __pycache__/
@@ -39,6 +41,8 @@ dist_v3*/
 UI与运营升级清单.md
 llhhy-blog-评审报告.md
 综合落地方案-llhhy-blog.md
+# 执行计划（dev-expert 工作流的 plan 产物，过程记录不入库）
+Plan/
 
 # 临时 CRLF 修复包（不入库）
 deploy_scripts_crlf_fix.zip

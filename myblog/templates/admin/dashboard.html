@@ -8,6 +8,7 @@
       <h2>👋 欢迎回来，{{ current_user.username if current_user else '管理员' }}</h2>
       <p>站点共有 {{ total_posts }} 篇文章、{{ total_comments }} 条评论，累计访问 {{ summary.total_visits }} 次。今天也要元气满满地更新呀～</p>
       <div class="hero-actions">
+        <a class="btn" href="{{ url_for('admin.quick_write') }}">⚡ 随手写</a>
         <a class="btn" href="{{ url_for('admin.new_post') }}">✏️ 写新文章</a>
         {{ btn('📈 访问统计', url_for('admin.stats')) }}
         <a class="btn ghost" href="{{ url_for('main.index') }}" target="_blank">🌐 查看前台</a>

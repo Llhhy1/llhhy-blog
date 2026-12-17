@@ -2552,3 +2552,31 @@ summary { cursor: pointer; padding: 2px 0; }
   outline: 2px solid var(--accent, #196ddd);
   outline-offset: -2px;
 }
+
+/* ==== v6.2.0 极简写作页（/admin/write）===================================== */
+.qw-form { max-width: 880px; }
+.qw-label { display: block; margin: 0 0 6px; font-weight: 600; }
+.qw-opt { font-weight: 400; color: var(--text-faint); font-size: var(--type-sm, 13px); }
+.qw-title { width: 100%; font-size: var(--type-lg, 18px); padding: 10px 12px; margin-bottom: 14px; box-sizing: border-box; }
+.qw-content { width: 100%; min-height: 46vh !important; font-size: var(--type-md, 16px); line-height: var(--leading-loose, 1.75); padding: 14px; resize: vertical; box-sizing: border-box; }
+.qw-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
+.qw-publish { min-width: 120px; font-size: var(--type-md, 16px); padding: 10px 26px; }
+.qw-hint, .qw-count, .qw-status { color: var(--text-faint); font-size: var(--type-sm, 13px); }
+.qw-count { color: var(--text-muted); }
+.qw-ok { background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm, 8px); padding: 10px 14px; margin-bottom: 14px; font-size: var(--type-sm, 13px); }
+.qw-ok-tip { color: var(--text-muted); margin-left: 6px; }
+.qw-more { margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius-md, 12px); padding: 10px 14px; background: var(--surface); }
+.qw-more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.qw-more[open] > summary { margin-bottom: 6px; }
+.qw-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.qw-tag { font: inherit; font-size: var(--type-xs, 12px); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-muted); cursor: pointer; }
+.qw-tag:hover { border-color: var(--accent); color: var(--accent); }
+.qw-newpair { display: flex; gap: 8px; }
+.qw-newpair input { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .qw-content { min-height: 40vh !important; }
+  .qw-bar { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .qw-publish { flex: 1; }
+  .qw-newpair { flex-direction: column; }
+}
+/* ==== v6.2.0 END ==== */

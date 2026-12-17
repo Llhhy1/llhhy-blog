@@ -1,0 +1,245 @@
+{% extends "admin/base.html" %}
+{% block title %}随手写{% endblock %}
+{% block content %}
+  <h1 class="page-title">✍️ 随手写</h1>
+
+  {% if ok_post %}
+    <div class="qw-ok">
+      ✅ 已发布：<a href="/post/{{ ok_post.slug }}" target="_blank" rel="noopener">{{ ok_post.title }}</a>
+      · <a href="{{ url_for('admin.edit_post', post_id=ok_post.id) }}">编辑</a>
+      <span class="qw-ok-tip">下面已清空，可以接着写下一篇。</span>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('admin.quick_write') }}" class="edit-form qw-form" id="qw-form">
+    {{ csrf_input() }}
+
+    <label class="qw-label" for="qw-title">标题 <span class="qw-opt">可选 · 留空自动取正文第一行</span></label>
+    <input id="qw-title" name="title" class="qw-title" type="text" maxlength="200" placeholder="标题（可不填）" autocomplete="off">
+
+    <label class="qw-label" for="content">正文 <span class="qw-opt">直接写 · 支持粘贴 / 拖入图片</span></label>
+    <textarea id="content" name="content" class="qw-content" rows="16" placeholder="写点什么…" aria-label="正文" required autofocus></textarea>
+
+    <div class="qw-bar">
+      <button type="submit" class="btn qw-publish" id="qw-publish">发布</button>
+      <span class="qw-hint">⌘/Ctrl + Enter 发布</span>
+      <span class="qw-count" id="qw-count"></span>
+      <span class="qw-status" id="upload-status" aria-live="polite"></span>
+    </div>
+
+    <details class="qw-more" id="qw-more">
+      <summary>⚙ 更多设置（分类 / 标签 / 封面 / 摘要 / SEO / 语言 / 定时 / 置顶 / 隐私 / 打赏）</summary>
+
+      <div class="meta-grid">
+        <div class="meta-cell">
+          <label for="q-summary">摘要</label>
+          <input id="q-summary" name="summary" type="text" placeholder="留空自动取正文前 120 字">
+        </div>
+        <div class="meta-cell">
+          <label for="q-cover">封面图</label>
+          <div class="upload-row">
+            <input id="q-cover" name="cover" type="text" placeholder="留空自动取正文首图">
+            <button type="button" class="btn" id="cover-upload-btn">📤 上传</button>
+            <input type="file" id="cover-image-input" accept="image/*" hidden>
+          </div>
+        </div>
+        <div class="meta-cell">
+          <label for="q-category">分类</label>
+          <select id="q-category" name="category_id">
+            <option value="">— 不选 —</option>
+            {% for c in cats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="meta-cell">
+          <label for="q-series">系列 / 专栏</label>
+          <select id="q-series" name="series_id">
+            <option value="">— 不选 —</option>
+            {% for s in series %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="meta-cell">
+          <label for="q-tags">标签（逗号分隔）</label>
+          <input id="q-tags" name="tags" type="text" placeholder="如：生活, 技术">
+          {% if all_tags %}
+          <div class="qw-tags" aria-label="现有标签（点一下加入/取消）">
+            {% for t in all_tags %}<button type="button" class="qw-tag" data-tag="{{ t }}">#{{ t }}</button>{% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        <div class="meta-cell">
+          <label for="q-newcat">或新建分类 / 系列</label>
+          <div class="qw-newpair">
+            <input id="q-newcat" name="new_category_name" type="text" placeholder="新分类名（同名复用）">
+            <input name="new_series_name" type="text" placeholder="新系列名（同名复用）" aria-label="新系列名">
+          </div>
+        </div>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-cell">
+          <label for="q-seo-desc">SEO 描述</label>
+          <textarea id="q-seo-desc" name="seo_description" rows="2" placeholder="留空自动用摘要"></textarea>
+        </div>
+        <div class="meta-cell">
+          <label for="q-seo-kw">SEO 关键词</label>
+          <input id="q-seo-kw" name="seo_keywords" type="text" placeholder="留空自动用标签">
+        </div>
+        <div class="meta-cell">
+          <label for="q-lang">语言</label>
+          <select id="q-lang" name="lang">
+            <option value="zh" selected>中文（zh）</option>
+            <option value="en">English（en）</option>
+            <option value="ja">日本語（ja）</option>
+            <option value="ko">한국어（ko）</option>
+            <option value="fr">Français（fr）</option>
+            <option value="es">Español（es）</option>
+            <option value="de">Deutsch（de）</option>
+            <option value="ru">Русский（ru）</option>
+          </select>
+        </div>
+        <div class="meta-cell">
+          <label for="q-tg">译文组标识</label>
+          <input id="q-tg" name="translation_group" type="text" placeholder="留空=无译文（同组译文填同值）">
+        </div>
+        <div class="meta-cell">
+          <label for="q-sched">定时发布</label>
+          <input id="q-sched" name="scheduled_at" type="datetime-local">
+        </div>
+        <div class="meta-cell">
+          <label class="checkbox"><input type="checkbox" name="published" id="q-published" value="on" checked> 立即发布（取消=存草稿）</label>
+          {# 必须放在 checkbox 之后：同名字段取第一个值；勾选时提交 ["on","off"] → 得到 "on" #}
+          <input type="hidden" name="published" value="off">
+          {% if current_user and current_user.is_admin_role %}
+          <label class="checkbox"><input type="checkbox" name="is_pinned" value="on"> 📌 置顶</label>
+          {% endif %}
+          {% if current_user and current_user.is_super %}
+          <label class="checkbox"><input type="checkbox" name="is_private" value="on"> 🔒 隐私文章</label>
+          <label class="checkbox"><input type="checkbox" name="reward_enabled" value="on"> 💝 开启打赏</label>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="upload-row">
+        <button type="button" class="btn" id="upload-btn">📷 插入图片</button>
+        <input type="file" id="image-input" accept="image/*" hidden>
+        <span class="hint">也可直接在正文里粘贴或拖入图片</span>
+      </div>
+    </details>
+  </form>
+
+  <script>
+  (function () {
+    var form = document.getElementById("qw-form");
+    if (!form) return;
+    var ta = document.getElementById("content");
+    var titleEl = document.getElementById("qw-title");
+    var countEl = document.getElementById("qw-count");
+    var statusEl = document.getElementById("upload-status");
+    var csrfEl = form.querySelector('input[name="csrf_token"]');
+    var csrf = csrfEl ? csrfEl.value : "";
+    var KEY = "draft:llhhy:quick";
+
+    function updateCount() {
+      var n = (ta.value || "").replace(/\s/g, "").length;
+      if (countEl) countEl.textContent = n ? ("约 " + n + " 字") : "";
+    }
+
+    /* 本地草稿：新建页刷新/关掉不丢稿（与 edit_post 的 draft:llhhy:new 同思路） */
+    var tTimer = null;
+    function saveDraft() {
+      try { localStorage.setItem(KEY, JSON.stringify({ title: titleEl.value, content: ta.value })); } catch (e) {}
+    }
+    function clearDraft() { try { localStorage.removeItem(KEY); } catch (e) {} }
+    function scheduleSave() { if (tTimer) clearTimeout(tTimer); tTimer = setTimeout(saveDraft, 1200); }
+    (function restoreDraft() {
+      var raw = null;
+      try { raw = localStorage.getItem(KEY); } catch (e) {}
+      if (!raw || (ta.value || "").trim()) return;
+      try {
+        var d = JSON.parse(raw);
+        if (d && d.content) {
+          ta.value = d.content;
+          if (titleEl) titleEl.value = d.title || "";
+          updateCount();
+        }
+      } catch (e) {}
+    })();
+    ta.addEventListener("input", function () { updateCount(); scheduleSave(); });
+    if (titleEl) titleEl.addEventListener("input", scheduleSave);
+    form.addEventListener("submit", clearDraft);
+
+    /* ⌘/Ctrl + Enter 直接发布 */
+    ta.addEventListener("keydown", function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+        ev.preventDefault();
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+      }
+    });
+
+    /* 图片上传（粘贴 / 拖入 / 按钮由 script.js 的 bindUpload 处理） */
+    function insertAtCursor(tag) {
+      var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+      ta.value = v.slice(0, s) + tag + v.slice(e);
+      var pos = s + tag.length;
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    function uploadFile(file) {
+      if (!file) return;
+      var fd = new FormData();
+      fd.append("file", file);
+      if (csrf) fd.append("csrf_token", csrf);
+      if (statusEl) statusEl.textContent = "上传中…";
+      fetch("/admin/upload", { method: "POST", body: fd, credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || d.error) {
+            if (statusEl) statusEl.textContent = "⚠️ " + ((d && d.error) || "上传失败");
+            return;
+          }
+          var name = String(file.name || "图片").replace(/[\[\]]/g, "");
+          insertAtCursor("\n![" + name + "](" + d.url + ")\n");
+          if (statusEl) statusEl.textContent = "已插入 ✓";
+        })
+        .catch(function () { if (statusEl) statusEl.textContent = "上传失败，请重试"; });
+    }
+    ta.addEventListener("paste", function (ev) {
+      var items = (ev.clipboardData && ev.clipboardData.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf("image") === 0) {
+          var f = items[i].getAsFile();
+          if (f) { ev.preventDefault(); uploadFile(f); }
+          break;
+        }
+      }
+    });
+    ta.addEventListener("dragover", function (ev) { ev.preventDefault(); });
+    ta.addEventListener("drop", function (ev) {
+      var files = (ev.dataTransfer && ev.dataTransfer.files) || [];
+      for (var i = 0; i < files.length; i++) {
+        if (files[i].type && files[i].type.indexOf("image/") === 0) {
+          ev.preventDefault();
+          uploadFile(files[i]);
+          break;
+        }
+      }
+    });
+
+    /* 标签建议：现有标签点一下加入/取消 */
+    var tagsEl = document.getElementById("q-tags");
+    document.querySelectorAll(".qw-tag").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!tagsEl) return;
+        var t = btn.getAttribute("data-tag") || "";
+        var cur = tagsEl.value.split(/[，,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+        var at = cur.indexOf(t);
+        if (at >= 0) cur.splice(at, 1); else cur.push(t);
+        tagsEl.value = cur.join(", ");
+      });
+    });
+
+    updateCount();
+  })();
+  </script>
+{% endblock %}

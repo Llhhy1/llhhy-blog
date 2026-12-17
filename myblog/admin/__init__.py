@@ -15,6 +15,7 @@ from ._helpers import admin_bp   # app.py 依赖 admin.admin_bp 是同一个蓝�
 from . import auth
 from . import comments
 from . import post_editor   # v3.18.1：posts.py 拆分 → 写作面板（新建/编辑/自动保存/预览）
+from . import quick_write   # noqa: F401  v6.2.0：极简写作页（/admin/write）
 from . import post_manage   # v3.18.1：文章管理（列表/批量/发布/置顶/软删除）
 from . import post_trash    # v3.18.1：回收站（列出/还原/彻底清除）
 from . import post_history  # v3.18.1：版本历史（列表/回滚/对比）

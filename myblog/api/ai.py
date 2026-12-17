@@ -12,16 +12,30 @@
 - 任何 LLM/网络异常都返回可读错误，绝不 500。
 """
 import json
+import re
+import socket
+import time
+import urllib.error
 import urllib.request
+from datetime import datetime
 
 from outbound import build_opener
 
+from _time import utcnow
 from flask import jsonify, session
+from utils import get_setting, rate_limit
+from utils.timeutil import fmt_bj
+from backup_settings import decrypt_secret
 
 from .common import api_bp
 from models import db, User, visible_posts_query
-from utils import get_setting, rate_limit
-from backup_settings import decrypt_secret
+
+# v6.3.0 稳定性参数：30s 与常见反向代理 60s 截断对齐（原 90s：前端 504 时后端仍在跑）
+LLM_TIMEOUT = 30
+LLM_RETRIES = 1
+LLM_BACKOFF = 1.0
+# 最近一次生成状态（Setting KV，单键 JSON：{last_ok_at, last_ok_post_id, last_err_at, last_err, last_err_post_id}）
+AI_STATUS_KEY = "ai_llm_status"
 
 
 # v3.24.0：原先的 `_setting_get` / `_setting_set`（专用于 ai_summary_<id> / ai_tags_<id>）
@@ -58,8 +72,30 @@ def _llm_opener():
     return build_opener(pinned=True)
 
 
-def _llm_chat(system, user, timeout=90):
-    """OpenAI 兼容 /chat/completions。返回 (text, err)。"""
+def _llm_http_error_message(e):
+    """把模型接口 HTTP 错误翻成可读原因（不泄露 Key / 请求体）。"""
+    code = getattr(e, "code", 0)
+    if code in (401, 403):
+        return "模型鉴权失败（HTTP %s），请检查 API Key" % code
+    if code == 404:
+        return "模型接口或模型不存在（HTTP 404），请检查 Base URL / Model"
+    if code == 429:
+        return "触发模型限流（HTTP 429）"
+    if 500 <= code < 600:
+        return "模型服务异常（HTTP %s）" % code
+    return "模型接口返回错误（HTTP %s）" % code
+
+
+def _llm_chat(system, user, timeout=None):
+    """OpenAI 兼容 /chat/completions。返回 (text, err)。
+
+    v6.3.0 稳定化：
+    - 默认超时 30s（调用方显式传 timeout 时仍尊重传入值）；
+    - 网络错误 / 超时 / HTTP 429 / 5xx 自动重试 1 次（退避 1s）；4xx 不重试；
+    - 错误信息尽量翻成可读原因，避免只丢一串异常类名。
+    """
+    if timeout is None:
+        timeout = LLM_TIMEOUT
     if get_setting("games_llm_on", "0") != "1":
         return None, "LLM 未开启（后台「游戏收录 → ⚙️ LLM 审计配置」开关）"
     base = (get_setting("games_llm_base", "") or "").rstrip("/")
@@ -76,19 +112,128 @@ def _llm_chat(system, user, timeout=90):
         ],
         "temperature": 0.3,
     }
-    base = _normalize_llm_base(base)
-    try:
+    url = _normalize_llm_base(base) + "/chat/completions"
+    for attempt in range(LLM_RETRIES + 1):
         req = urllib.request.Request(
-            base + "/chat/completions",
+            url,
             data=json.dumps(payload).encode("utf-8"),
             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
         )
-        with _llm_opener().open(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
-        return text.strip(), ""
-    except Exception as e:
-        return None, "%s: %s" % (type(e).__name__, str(e)[:140])
+        try:
+            with _llm_opener().open(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+            return text.strip(), ""
+        except urllib.error.HTTPError as e:
+            code = getattr(e, "code", 0)
+            err = _llm_http_error_message(e)
+            if (code == 429 or 500 <= code < 600) and attempt < LLM_RETRIES:
+                time.sleep(LLM_BACKOFF)
+                continue
+            if attempt > 0:
+                err = err + "（已重试 %d 次）" % attempt
+            return None, err
+        except (socket.timeout, TimeoutError, urllib.error.URLError, OSError) as e:
+            reason = getattr(e, "reason", None) or e
+            if isinstance(e, (socket.timeout, TimeoutError)):
+                err = "请求超时（%ss）" % timeout
+            else:
+                err = "网络错误：%s" % str(reason)[:120]
+            if attempt < LLM_RETRIES:
+                time.sleep(LLM_BACKOFF)
+                continue
+            if attempt > 0:
+                err = err + "（已重试 %d 次）" % attempt
+            return None, err
+        except Exception as e:
+            return None, "%s: %s" % (type(e).__name__, str(e)[:140])
+    return None, "生成失败"
+
+
+_TAG_LINE_PREFIX = "标签建议"
+
+
+def parse_ai_summary_reply(text):
+    """把模型回复拆成 (摘要, 标签建议)。v6.3.0 容错解析。
+
+    原实现只认「行首精确 `标签建议`」+ 全角冒号；模型一旦加粗（**标签建议：**）、
+    带列表/引用前缀或改用半角冒号，标签就解析失败甚至整行混进摘要。
+    现规则：
+    - 任意行去掉行首 Markdown 修饰（# > - * • 空白）与全部 `**` 后，以「标签建议」
+      开头即视为标签行；冒号（中/英文）及其后的空白都剥掉 → 标签串；
+    - 其余非空行按原顺序组成摘要（保留原换行）；找不到标签行则整段都是摘要。
+    """
+    if not text:
+        return "", ""
+    summary_lines = []
+    tag_sug = ""
+    for raw in str(text).splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        probe = re.sub(r"^[#>\-*+•·\s]+", "", line).replace("**", "").strip()
+        if probe.startswith(_TAG_LINE_PREFIX):
+            rest = probe[len(_TAG_LINE_PREFIX):].lstrip(" `_~:：*").strip()
+            if not tag_sug:
+                tag_sug = rest
+            continue
+        summary_lines.append(line)
+    return "\n".join(summary_lines).strip(), tag_sug
+
+
+def _load_ai_status_raw():
+    raw = get_setting(AI_STATUS_KEY, "") or ""
+    if not raw:
+        return {}
+    try:
+        st = json.loads(raw)
+        return st if isinstance(st, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def record_ai_status(ok, message="", post_id=None):
+    """记下最近一次生成的结果（供后台展示「上次成功 / 上次失败 + 原因」）。
+
+    写 Setting KV 单键（固定 1 行，不随文章数增长）；任何写失败都吞掉，绝不影响
+    生成主流程 —— 状态可见是辅助能力，不能反过来成为新的失败点。
+    """
+    try:
+        from models import Setting
+        st = _load_ai_status_raw()
+        now = utcnow().isoformat(timespec="seconds")
+        if ok:
+            st["last_ok_at"] = now
+            st["last_ok_post_id"] = post_id
+        else:
+            st["last_err_at"] = now
+            st["last_err"] = (message or "生成失败")[:200]
+            st["last_err_post_id"] = post_id
+        val = json.dumps(st, ensure_ascii=False)
+        row = Setting.query.filter_by(key=AI_STATUS_KEY).first()
+        if row:
+            row.value = val
+        else:
+            db.session.add(Setting(key=AI_STATUS_KEY, value=val))
+        db.session.commit()
+    except Exception:  # noqa: BLE001  状态记录只是可观测性辅助，绝不影响主流程
+        return
+
+
+def get_ai_status():
+    """读取最近一次生成状态（时间转成北京时间字符串，供模板直接展示）。"""
+    st = _load_ai_status_raw()
+    out = {"last_ok_at": "", "last_ok_post_id": st.get("last_ok_post_id"),
+           "last_err_at": "", "last_err": st.get("last_err", "") or "",
+           "last_err_post_id": st.get("last_err_post_id")}
+    for src, dst in (("last_ok_at", "last_ok_at"), ("last_err_at", "last_err_at")):
+        v = st.get(src)
+        if v:
+            try:
+                out[dst] = fmt_bj(datetime.fromisoformat(v))
+            except (TypeError, ValueError):
+                out[dst] = str(v)
+    return out
 
 
 @api_bp.route("/ai/summary/<slug>", methods=["GET"])
@@ -130,21 +275,20 @@ def ai_summary_make(slug):
     text, err = _llm_chat(AI_SUMMARY_SYSTEM,
                           AI_SUMMARY_USER_TMPL.format(title=(p.title or ""), content=content[:6000]))
     if text is None:
+        record_ai_status(False, err or "生成失败", p.id)
         return jsonify({"error": err or "生成失败"}), 502
 
-    summary, tag_sug = text, ""
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    for i, ln in enumerate(lines):
-        if ln.startswith("标签建议"):
-            tag_sug = ln.split("：", 1)[-1].split(":", 1)[-1].strip()
-            summary = "\n".join(lines[:i]).strip()
-            break
+    # v6.3.0：容错解析（加粗/前缀/半角冒号都能拆出标签；没有标签行时整段当摘要）
+    summary, tag_sug = parse_ai_summary_reply(text)
     if not summary:
+        record_ai_status(False, "模型返回为空", p.id)
         return jsonify({"error": "模型返回为空"}), 502
 
     # v3.24.0：写文章自己的列，不再写 Setting KV。
+    # 失败时上面已提前返回 —— 既有 ai_summary / ai_tags 原样保留，不会被空结果覆盖。
     p.ai_summary = summary
     if tag_sug:
         p.ai_tags = tag_sug
     db.session.commit()
+    record_ai_status(True, "", p.id)
     return jsonify({"ok": True, "summary": summary, "tags": tag_sug})

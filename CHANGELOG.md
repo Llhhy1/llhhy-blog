@@ -21,9 +21,10 @@
 - **零 AI 依赖**：全部自动推导为本地确定性规则，发布流程不调用任何 LLM/AI 接口（守卫用 monkeypatch 把 `_llm_chat` 换成抛错验证）。
 - **体验**：`Ctrl / Cmd + Enter` 发布；正文/标题 localStorage 本地草稿（`draft:llhhy:quick`）刷新不丢；粘贴 / 拖入图片走 `/admin/upload` 插入 Markdown；插入 / 封面上传复用 `script.js` 的 `bindUpload`；移动端文档流单列 + 底部 sticky 发布条。
 - **入口**：后台侧栏（桌面 + 抽屉两处）「⚡ 随手写」与仪表盘 hero 区按钮；`myblog/admin/__init__.py` 显式导入注册。
+- **CodeQL ReDoS 修复（同 PR 补丁）**：`_plain_text` / `extract_first_image` 原先对用户正文跑 `!\[[^\]]*\]\(...`、`\[([^\]]*)\]\(...`、`<[^>]+>` 等正则，大量未闭合标记（`![x](` / `[` / `<` 重复数千次）会平方级回溯；改为手写单趟线性扫描（`_iter_md_images` / `_iter_html_image_urls` / `_strip_md_links` / `_strip_html_tags` / `_strip_code_blocks`），病态输入从 >10s 降到 ~1ms，CodeQL 4 条 high 告警清零。守卫新增 `test_pathological_input_is_linear_not_redos` 断言 0.5s 内完成。
 
 ### 守卫
-`tests/test_quick_write_v620.py`（16 条）：纯函数推导（标题/摘要/封面及不安全 scheme 拒绝）· 页面渲染（大框 + `<details>` 折叠 + 全部字段名）· 只填正文可发（自动 title/summary/slug、默认发布、留页 `ok=`）· 显式标题优先 · 空正文拒发 · 高级字段落库 · 封面自动取首图 · 普通用户可发但置顶/隐私/打赏被忽略 · 超管高级标记生效 · 发布不调用 AI · `ok` 回页横幅 + 继续写 · 粘贴/拖拽/本地草稿存在 · 导航与仪表盘入口及显式导入。变异验证：破坏标题推导 / 去掉留页 `ok=` / 去掉置顶权限判断 → 8 红；恢复后 16 passed。
+`tests/test_quick_write_v620.py`（17 条）：纯函数推导（标题/摘要/封面及不安全 scheme 拒绝）· 病态输入线性（ReDoS）· 页面渲染（大框 + `<details>` 折叠 + 全部字段名）· 只填正文可发（自动 title/summary/slug、默认发布、留页 `ok=`）· 显式标题优先 · 空正文拒发 · 高级字段落库 · 封面自动取首图 · 普通用户可发但置顶/隐私/打赏被忽略 · 超管高级标记生效 · 发布不调用 AI · `ok` 回页横幅 + 继续写 · 粘贴/拖拽/本地草稿存在 · 导航与仪表盘入口及显式导入。变异验证：破坏标题推导 / 去掉留页 `ok=` / 去掉置顶权限判断 → 8 红；恢复后 17 passed。
 
 ### 验证
 全量 pytest 见交付报告；ruff 0、lint_debt 256 = 基线、i18n 132 key；本版无 Vue 前端改动（仅后台 SSR 模板 + admin.css + admin 模块）→ **前端无需重建**。

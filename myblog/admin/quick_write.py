@@ -25,25 +25,203 @@ from .taxonomy import _ensure_category_by_name, _ensure_series_by_name
 _TITLE_MAX = 30
 _EXCERPT_MAX = 120
 
-# Markdown 行首前缀：标题井号 / 引用 / 无序列表 / 有序列表
+# Markdown 行首前缀：标题井号 / 引用 / 无序列表 / 有序列表（有界量词，线性；仅作用于单行）
 _MD_LINE_PREFIX = re.compile(r"^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)")
-_MD_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
-_HTML_IMAGE = re.compile(r"<img\b[^>]*\bsrc=[\"']([^\"']+)[\"']", re.I)
-_MD_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _MD_INLINE = re.compile(r"[*_`~]+")
+
+
+def _iter_md_images(s):
+    """线性扫描 Markdown 图片 `![alt](url "title")`，产出 (start, end, url)。
+
+    v6.2.0 CodeQL 修复：原正则 `!\\[[^\\]]*\\]\\(([^)\\s]+)...` 在未闭合的
+    `![x](![x](...` 上平方级回溯（ReDoS）。单趟状态推进保证 O(n)。
+    """
+    n = len(s)
+    i = 0
+    while i < n - 1:
+        if not (s[i] == "!" and s[i + 1] == "["):
+            i += 1
+            continue
+        j = i + 2
+        while j < n and s[j] != "]":
+            j += 1
+        if j >= n:
+            return
+        if j + 1 >= n or s[j + 1] != "(":
+            i = j + 1
+            continue
+        k = j + 2
+        while k < n and s[k] != ")":
+            k += 1
+        if k >= n:
+            return
+        inner = s[j + 2:k]
+        parts = inner.split(None, 1)
+        url = parts[0] if parts else ""
+        rest = parts[1].strip() if len(parts) > 1 else ""
+        # 与原正则对齐：可选 title 只接受双引号包裹且内部无引号
+        title_ok = (not rest) or (
+            len(rest) >= 2 and rest[0] == '"' and rest[-1] == '"'
+            and '"' not in rest[1:-1]
+        )
+        if url and title_ok:
+            yield i, k + 1, url
+            i = k + 1
+            continue
+        i = k
+    return
+
+
+def _iter_html_image_urls(s):
+    """线性扫描 `<img ... src="...">`，产出 (start, url)。"""
+    n = len(s)
+    low = s.lower()
+    i = 0
+    while i < n:
+        if not low.startswith("<img", i):
+            i += 1
+            continue
+        j = i + 4
+        if j < n and (low[j].isalnum() or low[j] == "_"):
+            i = j
+            continue
+        end = j
+        while end < n and s[end] != ">":
+            end += 1
+        if end >= n:
+            return
+        tag_low = low[j:end]
+        tag_raw = s[j:end]
+        idx = 0
+        while True:
+            p = tag_low.find("src", idx)
+            if p == -1:
+                break
+            idx = p + 3
+            # \bsrc= 的单词边界：前一字符不能是字母数字/下划线
+            if p > 0 and (tag_low[p - 1].isalnum() or tag_low[p - 1] == "_"):
+                continue
+            q = p + 3
+            while q < len(tag_low) and tag_low[q].isspace():
+                q += 1
+            if q >= len(tag_low) or tag_low[q] != "=":
+                continue
+            q += 1
+            while q < len(tag_low) and tag_low[q].isspace():
+                q += 1
+            if q >= len(tag_low) or tag_low[q] not in "\"'":
+                continue
+            quote = tag_low[q]
+            r = q + 1
+            while r < len(tag_low) and tag_low[r] != quote:
+                r += 1
+            if r <= q + 1:
+                continue
+            yield i, tag_raw[q + 1:r]
+            break
+        i = end + 1
+
+
+def _strip_code_blocks(s):
+    """去掉成对的 ``` 代码块（手写线性扫描，替代 `.*?` 非贪婪正则）。"""
+    n = len(s)
+    out = []
+    last = 0
+    i = 0
+    while i < n - 2:
+        if s[i] == "`" and s[i + 1] == "`" and s[i + 2] == "`":
+            j = i + 3
+            while j < n - 2 and not (s[j] == "`" and s[j + 1] == "`" and s[j + 2] == "`"):
+                j += 1
+            if j >= n - 2:
+                break
+            out.append(s[last:i])
+            out.append(" ")
+            last = i = j + 3
+            continue
+        i += 1
+    out.append(s[last:])
+    return "".join(out)
+
+
+def _strip_md_images(s):
+    """去掉 Markdown 图片整段（`![](...)` 替换为空格）。"""
+    out = []
+    last = 0
+    for start, end, _ in _iter_md_images(s):
+        out.append(s[last:start])
+        out.append(" ")
+        last = end
+    out.append(s[last:])
+    return "".join(out)
+
+
+def _strip_md_links(s):
+    """把 `[文字](url)` 替换为 `文字`（线性扫描，防 ReDoS）。"""
+    n = len(s)
+    out = []
+    last = 0
+    i = 0
+    while i < n:
+        if s[i] != "[":
+            i += 1
+            continue
+        j = i + 1
+        while j < n and s[j] != "]":
+            j += 1
+        if j >= n:
+            break
+        if j + 1 >= n or s[j + 1] != "(":
+            i = j + 1
+            continue
+        k = j + 2
+        while k < n and s[k] != ")":
+            k += 1
+        if k >= n:
+            break
+        out.append(s[last:i])
+        out.append(s[i + 1:j])
+        last = i = k + 1
+    out.append(s[last:])
+    return "".join(out)
+
+
+def _strip_html_tags(s):
+    """去掉 `<...>` 样式标签（线性扫描，替代 `<[^>]+>` 正则）。"""
+    n = len(s)
+    out = []
+    last = 0
+    i = 0
+    while i < n:
+        if s[i] != "<":
+            i += 1
+            continue
+        j = i + 1
+        while j < n and s[j] != ">":
+            j += 1
+        if j >= n:
+            break
+        if j == i + 1:  # "<>" 不算标签（与原 [^>]+ 一致）
+            i = j
+            continue
+        out.append(s[last:i])
+        out.append(" ")
+        last = i = j + 1
+    out.append(s[last:])
+    return "".join(out)
 
 
 def _plain_text(content):
     """Markdown → 上一个够用的纯文本（只去常见噪声，不做完整渲染）。"""
     s = content or ""
-    s = re.sub(r"```.*?```", " ", s, flags=re.S)          # 代码块
-    s = _MD_IMAGE.sub(" ", s)                              # 图片整段去掉
-    s = _MD_LINK.sub(r"\1", s)                             # 链接留文字
+    s = _strip_code_blocks(s)          # 代码块
+    s = _strip_md_images(s)            # 图片整段去掉
+    s = _strip_md_links(s)             # 链接留文字
     s = re.sub(r"^\s{0,3}#{1,6}\s*", "", s, flags=re.M)    # 标题井号
     s = re.sub(r"^\s{0,3}(?:>\s?|[-*+]\s+|\d+[.)]\s+)", "", s, flags=re.M)
     s = re.sub(r"`([^`]*)`", r"\1", s)                     # 行内代码
     s = _MD_INLINE.sub("", s)
-    s = re.sub(r"<[^>]+>", " ", s)                         # HTML 标签
+    s = _strip_html_tags(s)            # HTML 标签
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -74,8 +252,8 @@ def _safe_image_url(u):
 def extract_first_image(content):
     """封面缺省：正文首个图片 URL（Markdown 或 <img src>），没有返回空串。"""
     s = content or ""
-    hits = [(m.start(), m.group(1)) for m in _MD_IMAGE.finditer(s)]
-    hits += [(m.start(), m.group(1)) for m in _HTML_IMAGE.finditer(s)]
+    hits = [(start, url) for start, _, url in _iter_md_images(s)]
+    hits += list(_iter_html_image_urls(s))
     for _, url in sorted(hits):
         safe = _safe_image_url(url)
         if safe:

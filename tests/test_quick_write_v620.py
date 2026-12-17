@@ -104,6 +104,23 @@ def test_extract_first_image_rejects_unsafe_scheme():
     assert extract_first_image('<img src="data:image/svg+xml,<svg onload=alert(1)>">') == ""
 
 
+def test_pathological_input_is_linear_not_redos():
+    r"""CodeQL ReDoS 守卫（v6.2.0 补丁）：大量未闭合标记的病态正文必须线性完成推导。
+
+    旧实现用 !\[[^\]]*\]\(...、\[([^\]]*)\]\(...、<[^>]+> 等正则处理用户输入，
+    大量 "![x](" / "[" / "<" 未闭合时会平方级回溯（实测 6k 重复已 >1s）。
+    """
+    import time
+
+    evil = ("![x](" * 6000) + ("[" * 6000) + ("<" * 6000) + ("<img" * 2000)
+    t0 = time.perf_counter()
+    derive_title(evil)
+    derive_excerpt(evil)
+    extract_first_image(evil)
+    dt = time.perf_counter() - t0
+    assert dt < 0.5, f"病态输入耗时 {dt:.2f}s，疑似回溯正则 ReDoS"
+
+
 # ---------------------------------------------------------------- 页面渲染
 
 def test_page_renders_with_collapsed_advanced(app, client):

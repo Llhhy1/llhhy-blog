@@ -1015,11 +1015,11 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 | CSRF | 走全局 CSRF 校验，模板含 `csrf_input()`；粘贴/拖拽上传带 `csrf_token` 到既有 `/admin/upload` |
 | 权限分层 | `is_pinned` 仅 `is_admin_role`；`is_private` / `reward_enabled` 仅 `is_super` —— 未校验前一律按 false 处理（与 new_post 同实现）；`ok=` 已发布横幅只对管理员或作者显示 |
 | 注入 / XSS | 正文走既有 `create_post_core` → Markdown 渲染 + bleach 清洗；标题/摘要等模板输出由 Jinja 转义；自动推导的封面 URL 只接受 `http(s)://` 或 `/` 相对路径，拒绝 `javascript:` / `data:`（守卫覆盖） |
-| 数据 / DoS | 标题/摘要/正文/标签等上限沿用模型与 `create_post_core` 校验；无新增外部请求、无同步 AI 调用、无新表/迁移 |
+| 数据 / DoS | 标题/摘要/正文/标签等上限沿用模型与 `create_post_core` 校验；无新增外部请求、无同步 AI 调用、无新表/迁移。**CodeQL 告警已闭环**：正文推导原用回溯型正则（`![x](` / `[` / `<` 重复未闭合时平方级回溯），已改手写单趟线性扫描并加守卫 `test_pathological_input_is_linear_not_redos`（病态输入 >10s → ~1ms） |
 | CSP | 未改动；模板内联脚本为后台既有模式（`admin/base.html` 自身多处内联脚本），不新增外部脚本源 |
 | 依赖 | 无新增 |
 
-结论：安全面**中性**（复用既有发文管线与权限判断，新增面均已收口）。
+结论：安全面**中性偏改善**（复用既有发文管线与权限判断，新增面均已收口；ReDoS 由 CodeQL 抓出并已修复）。
 
 ## R184 · v6.1.0（表单语义 + 焦点可见）安全审查
 

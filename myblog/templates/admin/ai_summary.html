@@ -7,6 +7,48 @@
     {% for m in get_flashed_messages() %}<p class="stats-tip" style="color:#d93025;">{{ m }}</p>{% endfor %}
   {% endif %}
 
+  {% if task_id %}
+  <div class="auth-box" id="ai-task" style="max-width:680px; margin:0 0 14px;">
+    <p>⏳ <b>AI 摘要生成正在后台进行…</b>（任务 <code>{{ task_id }}</code>）</p>
+    <p class="auth-tip" id="ai-task-msg">已提交，页面会自动刷新结果；期间不占用写作 / 请求等待。</p>
+  </div>
+  <script>
+  (function () {
+    var tid = {{ task_id|tojson }};
+    var msg = document.getElementById('ai-task-msg');
+    if (!tid || !msg) { return; }
+    var url = {{ url_for('admin.task_status', task_id='__TID__')|tojson }}.replace('__TID__', encodeURIComponent(tid));
+    var rounds = 0;
+    var timer = setInterval(function () {
+      rounds += 1;
+      if (rounds > 100) {
+        clearInterval(timer);
+        msg.textContent = '⚠️ 轮询超时（任务可能仍在进行），请刷新页面确认结果。';
+        return;
+      }
+      fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.state === 'done') {
+            clearInterval(timer);
+            msg.textContent = '✅ 生成完成，正在刷新结果…';
+            setTimeout(function () { window.location.href = window.location.pathname; }, 800);
+          } else if (d.state === 'error') {
+            clearInterval(timer);
+            msg.textContent = '❌ 任务失败：' + (d.error || d.message || '未知错误');
+          } else if (d.state === 'unknown') {
+            clearInterval(timer);
+            msg.textContent = '⚠️ 任务状态已过期或不存在，请刷新页面确认结果。';
+          } else {
+            msg.textContent = '进行中…（' + (d.message || '') + '）';
+          }
+        })
+        .catch(function () { /* 网络抖动：下一轮继续 */ });
+    }, 3000);
+  })();
+  </script>
+  {% endif %}
+
   <div class="section-box" style="margin-bottom:16px;">
     <p style="margin:0 0 6px;">
       {% if llm.on and llm.base and llm.model and llm.has_key %}
@@ -15,9 +57,13 @@
         ⚠️ LLM 未配置完整（需开启并填写 Base / Key / Model）——<a href="{{ url_for('admin.ai_llm_config') }}">前往「LLM 接口配置」</a>
       {% endif %}
     </p>
+    <p class="stats-tip" id="ai-health" style="margin:0 0 6px;">
+      {% if ai_status.last_ok_at %}✅ 上次成功：{{ ai_status.last_ok_at }}{% else %}尚未成功生成过{% endif %}
+      {% if ai_status.last_err_at %} ｜ ❌ 上次失败：{{ ai_status.last_err_at }}（{{ ai_status.last_err }}）{% endif %}
+    </p>
     <form method="post" action="{{ url_for('admin.ai_summary_batch') }}" style="display:inline;">
       {{ csrf_input() }}
-      <button type="submit" class="btn" {% if not (llm.on and llm.base and llm.model and llm.has_key) %}disabled{% endif %}>🚀 批量生成未覆盖（每次最多 3 篇，较慢）</button>
+      <button type="submit" class="btn" {% if not (llm.on and llm.base and llm.model and llm.has_key) %}disabled{% endif %}>🚀 批量生成未覆盖（后台运行，每次最多 3 篇）</button>
     </form>
     <span class="stats-tip">前台文章页会在有摘要时自动展示「🤖 AI 摘要」块；生成后可在此编辑文字，前台即时生效。</span>
   </div>

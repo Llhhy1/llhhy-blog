@@ -5,7 +5,12 @@
   <h1 class="page-title">LLM 接口配置</h1>
   <p style="color:#666;">
     OpenAI 兼容接口（Base URL + Key + Model）。AI 摘要等功能共用这一套配置，改完立即生效，无需重启。<br>
+    v6.3.0 起：单次请求超时 <b>30 秒</b>；网络错误 / 超时 / 限流（429）/ 5xx 自动<b>重试 1 次</b>（退避 1 秒，4xx 不重试）；失败不会覆盖已有摘要。<br>
     键名沿用历史的 <code>games_llm_*</code>（早期由游戏审计引入），仅为兼容存量部署，与游戏功能无关。
+  </p>
+  <p class="stats-tip" id="ai-health" style="margin:0 0 10px;">
+    {% if ai_status.last_ok_at %}✅ 上次成功：{{ ai_status.last_ok_at }}{% else %}尚未成功生成过{% endif %}
+    {% if ai_status.last_err_at %} ｜ ❌ 上次失败：{{ ai_status.last_err_at }}（{{ ai_status.last_err }}）{% endif %}
   </p>
   <form method="post" action="{{ url_for('admin.ai_llm_config') }}" class="inline-form">
         {{ csrf_input() }}

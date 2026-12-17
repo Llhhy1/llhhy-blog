@@ -1005,6 +1005,23 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R186 · v6.3.0（AI 稳定化）安全审查
+
+改动面：`myblog/api/ai.py`（_llm_chat 超时/重试/错误映射/容错解析/状态记录）、`myblog/admin/ai_summary.py`（后台任务封装 + 解析改共用）、模板 `admin/ai_summary.html` / `admin/llm_config.html`（状态展示 + 轮询脚本）、新增守卫。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 未改动：`/admin/ai-summary*` 仍 `@super_required`；`POST /api/ai/summary/<slug>` 仍校验 `is_super` + 10 次/小时限流；后台任务只由已鉴权的超管路由提交，任务状态轮询走既有 `/admin/task/<id>`（`@admin_required`，id 仅字母数字） |
+| 出站 / SSRF | 未放宽：仍走 `_llm_opener()`（固定 IP + 禁 3xx + 禁代理）；仅增加 30s 超时与 1 次重试，目标地址不变 |
+| 重试放大 | 单次调用最多 2 次出站请求（仅 429/5xx/网络/超时触发，4xx 不重试）；API 端每小时 10 次限流不变；批量任务每次最多成功 3 篇 |
+| 错误信息泄露 | 错误文案按 HTTP 状态码归一为可读原因（不回显响应体、不包含 Key / 请求头）；状态里只存时间、文章 id、≤200 字符原因，展示页为超管专属且 Jinja 自动转义 |
+| 并发 / DoS | 后台单篇/批量从同步阻塞（原最长 90s / 270s 占 gunicorn 槽）改为 tasks 后台线程：每篇最多占 1 个 daemon 线程，锁文件 `ai-summary-<id>` / `ai-summary-batch` 防同名并发；超时 + 重试有上界 |
+| 数据完整性 | 失败/解析为空绝不覆盖旧 `ai_summary` / `ai_tags`；状态存 Setting 单键 `ai_llm_status`（固定 1 行，非 per-post，不违反 v3.24.0 Setting 治理） |
+| 注入 / XSS | 新增模板片段全部 Jinja 输出（自动转义）；内联轮询脚本沿备份页既有范式，仅用既有 `admin.task_status` 的 JSON 字段并赋给 textContent |
+| 依赖 | 无新增 |
+
+结论：安全面**中性偏改善**（超时/重试有界、失败不毁数据、阻塞面缩小；无新增攻击面）。
+
 ## R185 · v6.2.0（后台极简写作页）安全审查
 
 改动面：新增 `myblog/admin/quick_write.py`（`/admin/write` GET/POST）、模板 `admin/write.html`、`admin/base.html` + `dashboard.html` 各一处入口、`admin.css` 追加 `.qw-*` 类、`admin/__init__.py` 显式导入、新增守卫。

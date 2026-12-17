@@ -21,7 +21,7 @@ import secrets
 import uuid
 
 from admin.quick_write import derive_title, derive_excerpt, extract_first_image
-from models import db, Post, User, ROLE_SUPER, ROLE_USER
+from models import db, Post, User, ROLE_SUPER, ROLE_ADMIN, ROLE_USER
 from utils import _sign_csrf
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -290,6 +290,34 @@ def test_super_can_use_advanced_flags(app, client):
         finally:
             _cleanup([], [u.id])
 
+
+def test_ok_banner_only_for_author_or_admin(app, client):
+    """ok=<id> 横幅只对作者本人或管理员（is_admin_role）显示；普通用户带别人的 ok 不得泄露标题/编辑链接。"""
+    with app.app_context():
+        author = _mkuser(role=ROLE_USER)
+        other = _mkuser(role=ROLE_USER)
+        admin = _mkuser(role=ROLE_ADMIN)
+        try:
+            tok = _auth(client, author.id)
+            r = client.post("/admin/write", data={"csrf_token": tok, "content": "仅作者与管理员可见的标题\n\n正文"})
+            assert r.status_code == 302
+            p = Post.query.order_by(Post.id.desc()).first()
+            # 其他普通用户带别人的 ok=：不得出现横幅（标题 / 编辑链接都不行）
+            # 先清掉上一请求的 flash（同一测试 client 的 session 残留，非代码问题）
+            _auth(client, other.id)
+            with client.session_transaction() as sess:
+                sess.pop("_flashes", None)
+            html_other = client.get("/admin/write?ok=%d" % p.id).get_data(as_text=True)
+            assert "仅作者与管理员可见的标题" not in html_other, "普通用户带他人 ok 泄露了标题"
+            assert ("/admin/post/%d/edit" % p.id) not in html_other, "普通用户带他人 ok 泄露了编辑链接"
+            # 管理员（is_admin_role）可看
+            _auth(client, admin.id)
+            with client.session_transaction() as sess:
+                sess.pop("_flashes", None)
+            html_admin = client.get("/admin/write?ok=%d" % p.id).get_data(as_text=True)
+            assert "仅作者与管理员可见的标题" in html_admin, "管理员应能看到 ok 横幅"
+        finally:
+            _cleanup([], [author.id, other.id, admin.id])
 
 # ---------------------------------------------------------------- AI 独立性
 

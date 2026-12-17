@@ -42,7 +42,11 @@
 ### 验证
 全量 pytest **1643 passed / 1 skipped / 0 failed**（1644 收集，含新增 14 条守卫）；ruff 0、lint_debt 256 = 基线、i18n 132 key；本版无 Vue 前端改动（仅后端 + 后台 SSR 模板）→ **前端无需重建**。真实后台线程端到端验证：POST 生成 → 302 `?task=` → `/admin/task/<id>` 轮询 done → DB 写入 + 状态展示全链路通过。
 
-**无接口 / 响应结构变化、无迁移、无表结构变更、无新依赖、CSP 未动。**
+**无接口 / 响应结构变化、无迁移、无表结构变更、CSP 未动。**
+
+### 随发版合并的依赖更新（dependabot #52 / #53）
+- 后端：`cryptography` `>=50.0.0,<51.0.0` → `>=51.0.1,<52.0.0`（Fernet / X.509 兼容；`pip install -r requirements.txt` 即可，无代码改动）。
+- 前端：`vue` 3.5.46→3.5.47 · `vue-router` 5.5.3→5.6.1 · `@vitejs/plugin-vue` 6.0.11→6.1.1 · `vite` 8.4.0→8.4.1 · `dompurify` 3.5.0→3.5.1 → **必须 `npm ci && npm run build` 重建**（chunk hash 变）。
 
 ## v6.2.0（2026-12-17 · 后台极简写作页 /admin/write）
 

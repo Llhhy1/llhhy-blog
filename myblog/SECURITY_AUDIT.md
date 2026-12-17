@@ -1005,6 +1005,22 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R185 · v6.2.0（后台极简写作页）安全审查
+
+改动面：新增 `myblog/admin/quick_write.py`（`/admin/write` GET/POST）、模板 `admin/write.html`、`admin/base.html` + `dashboard.html` 各一处入口、`admin.css` 追加 `.qw-*` 类、`admin/__init__.py` 显式导入、新增守卫。
+
+| 维度 | 结论 |
+|---|---|
+| 鉴权 | `@login_required`，与 `/admin/post/new` 同口径（所有登录用户可发）；未登录重定向登录页 |
+| CSRF | 走全局 CSRF 校验，模板含 `csrf_input()`；粘贴/拖拽上传带 `csrf_token` 到既有 `/admin/upload` |
+| 权限分层 | `is_pinned` 仅 `is_admin_role`；`is_private` / `reward_enabled` 仅 `is_super` —— 未校验前一律按 false 处理（与 new_post 同实现）；`ok=` 已发布横幅只对管理员或作者显示 |
+| 注入 / XSS | 正文走既有 `create_post_core` → Markdown 渲染 + bleach 清洗；标题/摘要等模板输出由 Jinja 转义；自动推导的封面 URL 只接受 `http(s)://` 或 `/` 相对路径，拒绝 `javascript:` / `data:`（守卫覆盖） |
+| 数据 / DoS | 标题/摘要/正文/标签等上限沿用模型与 `create_post_core` 校验；无新增外部请求、无同步 AI 调用、无新表/迁移 |
+| CSP | 未改动；模板内联脚本为后台既有模式（`admin/base.html` 自身多处内联脚本），不新增外部脚本源 |
+| 依赖 | 无新增 |
+
+结论：安全面**中性**（复用既有发文管线与权限判断，新增面均已收口）。
+
 ## R184 · v6.1.0（表单语义 + 焦点可见）安全审查
 
 改动面：5 个 Vue 组件补 `name` / `autocomplete` 属性、`admin.css` 补 1 条 `:focus-visible` 规则、1 个新守卫文件、文档。

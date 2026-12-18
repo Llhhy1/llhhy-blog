@@ -1,6 +1,6 @@
 # llhhy-blog API 文档
 
-> 版本：**v6.3.0**（2026-12-18 同步：AI 稳定化——POST /api/ai/summary/<slug> 增加 30s 超时 + 1 次重试 + 容错解析 + 失败保留旧摘要；响应结构与 177 条接口不变，向后兼容）
+> 版本：**v6.4.0**（2026-12-18 同步：前台 `/docs` 文档页重做为三栏式接口手册；`GET /api/docs` 改返回结构化 JSON（指南 / 模块 / 接口 / 字段），按 `API.md` 与运行时路由实时构建；接口总数与路径不变，向后兼容）
 >
 > 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **177 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
@@ -1842,17 +1842,18 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/docs` — 完整接口文档（本站 /docs 页的数据源）
 
 - 鉴权：公开
-- 说明：把本文件（`myblog/API.md`）渲染成 HTML 返回，供前台 `/docs` 页面直接展示。
-  **这是「文档双源」问题的解法**：`/docs` 页面原先是一份独立维护的手写摘要，
-  改了本文件页面不会跟着变（v5.2.5 重写 API.md 后实际出现过「文档没更新」）。
-  现在页面直接消费本接口，与仓库文档**同源**，不再有第二份清单。
+- 说明：把本文件（`myblog/API.md`）解析为结构化 JSON 返回，供前台 `/docs` 页渲染成
+  分页式接口手册（左侧目录、单接口页、搜索、深链）。**页面与仓库文档同源**，不再有
+  第二份手写清单；同时比对运行时 `url_map`，自动收录文档尚未写入但已注册的接口。
 - 请求：无
-- 成功：`200 {"available": true, "html": "<h1>llhhy-blog API 文档</h1>..."}`
-  （`html` 为 markdown 渲染并经 bleach 白名单清洗后的 HTML）
-- 失败：`200 {"available": false, "html": "", "reason": "文档文件不可用"}`
+- 成功：`200 {"available": true, "version": "6.4.0", "doc_version": "6.4.0", "updated_at": "2026-12-18", "guides": [{"id", "title", "html"}], "modules": [{"id", "title", "tag", "overview_html", "count", "endpoints": [{"id", "methods", "path", "title", "auth", "fields", "footer_html", "auto"}]}], "counts": {"endpoints": 192, "documented": 192, "auto_added": 0, "modules": 25, "guides": 5}}`
+  （所有 `html` 均为 markdown 经 bleach 白名单清洗后的结果；`auth.level` 取
+  `public` / `login` / `admin` / `super` / `key` / `unknown`）
+- 失败：`200 {"available": false, "reason": "文档文件不可用", "guides": [], "modules": [], "counts": {...}}`
   —— **刻意返回 200 而非 500**：文档缺失不该让页面报错
-- 备注：渲染结果按文件 `mtime + size` 做进程内缓存（128KB 文档渲染约数百毫秒，
-  不能每次请求重算）；改本文件后缓存自动失效
+- 备注：解析结果按文件 `mtime + size + 运行时路由签名` 做进程内缓存；改本文件或改路由后
+  缓存自动失效。文档未收录但运行时存在的接口会以 `auto: true` 自动进入目录（说明取视图
+  docstring），正式条目仍由 CI 的同步守卫提醒补齐
 
 ---
 
@@ -2047,6 +2048,8 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
    豁免清单里加路径（**谨慎**：豁免意味着该接口可被跨站触发）。
 6. **限流**用 `utils.rate_limit` + `client_key`，见 `myblog/api/posts.py` 的写法。
 7. **同步本文档**：在对应模块章节加一条，写明方法、路径、鉴权、请求参数、返回字段、错误码。
+   即使漏写，`/docs` 也会在运行时自动收录该接口并标注「自动收录」；CI 的同步守卫仍会拦下漏写，
+   提醒补齐正式条目（`/api/docs` 随 `API.md` 与运行时路由实时构建，不另维护第二份清单）。
 
 第 3 步的路由写法示例：
 

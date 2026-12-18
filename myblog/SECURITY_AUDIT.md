@@ -1005,6 +1005,23 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R187 · v6.4.0（文档页重做 + 结构化 /api/docs）安全审查
+
+改动面：`myblog/docs_spec.py`（新增：API.md 解析 + 运行时路由合并 + 字段页 id）、`myblog/api/system.py`（`GET /api/docs` 改结构化响应 + 文件/路由签名缓存 + `no-store`）、`vue-frontend/src/views/DocsView.vue`（前台文档页重写）、`myblog/API.md` 头与 `/api/docs` 条目、新增守卫。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 未改动：`GET /api/docs` 仍公开只读；未新增任何路由或写操作 |
+| 数据来源 / 注入 | 文档源固定为仓库内 `myblog/API.md`（非用户输入）；所有 md → HTML 仍经 `utils.render_markdown` 的 bleach 白名单清洗，字段 HTML 与模块导语同源；自动收录条目的说明取视图 docstring，同样走 `render_markdown`；前端全部用 `v-html` 绑定清洗后结果，其余为 Vue 文本插值 |
+| XSS | 用户可控输入不进入文档页；接口路径 / 方法来自 Flask `url_map`（服务端常量）；鉴权 label 来自文档解析，经白名单归一 |
+| Open redirect / 深链 | `?p=<id>` 仅用于前端选页与 `history.replaceState`；id 由 `endpoint_id()` 归一为 `[a-z0-9-]`，不存在跳外链；无效 id 回落到默认指南页 |
+| 资源 / DoS | 解析 + 渲染为 CPU 密集操作，结果按 `(mtime_ns, size, 路由签名)` 进程内缓存，避免每请求重算；单响应体积较旧版（整篇 HTML）更小；`/api/docs` 仍无写副作用 |
+| 缓存 / 时效 | 显式 `Cache-Control: no-store`（服务端与前端 fetch 双端），防止改文档后读到旧内容；缓存键含文件状态与路由签名，改任一项自动失效 |
+| 信息泄露 | 响应只含文档正文与路由表信息（本就公开）；不返回服务器路径、异常堆栈或内部配置；错误分支统一为固定的中文 reason |
+| 依赖 / 迁移 | 无新增依赖、无迁移、无表结构变更、`gunicorn_conf.py` 未动 |
+
+结论：攻击面**未扩大**（无新路由、无新输入面、无新依赖）；文档页渲染与缓存行为有守卫覆盖。
+
 ## R186 · v6.3.0（AI 稳定化）安全审查
 
 改动面：`myblog/api/ai.py`（_llm_chat 超时/重试/错误映射/容错解析/状态记录）、`myblog/admin/ai_summary.py`（后台任务封装 + 解析改共用）、模板 `admin/ai_summary.html` / `admin/llm_config.html`（状态展示 + 轮询脚本）、新增守卫。

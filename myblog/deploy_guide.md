@@ -1033,6 +1033,8 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
 
+> **v6.4.0 升级要点（文档页重做 + 结构化 `/api/docs`）**：**前后端都改了 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（主包产物 hash 已变）；② 后端：新增 `myblog/docs_spec.py` 并修改 `myblog/api/system.py`，随 `update.sh` 自动覆盖，无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动；③ 上线核验：打开 `/docs` 看到三栏布局与左侧 25 个模块目录，`Ctrl/⌘+K` 可搜索，接口深链如 `/docs?p=get-api-auth-me` 可直接打开，手机端左上角可拉开目录抽屉；`GET /api/docs` 返回结构化 JSON（含 `guides` / `modules` / `counts`）且响应头 `Cache-Control: no-store`；改一行 `API.md` 后刷新页面内容立即更新。
+
 > **v6.3.0 升级要点（AI 稳定化）**：**纯后端改动（`api/ai.py` + `admin/ai_summary.py` + 2 个后台模板），随 `update.sh` 自动更新；无新依赖、无迁移、无表结构变化、无 Vue 改动 → 前端无需重建**。上线核验：① 后台「AI 摘要」页顶部出现「上次成功 / 上次失败（原因）」；② 点单篇生成或批量生成后立即返回并显示「后台进行中」，不再卡请求；③ 故意填错 Key 时提示可读原因（如 模型鉴权失败 HTTP 401）且旧摘要不被覆盖；④ 超时缩短为 30s、瞬时故障（429/5xx/网络）自动重试 1 次。
 
 > **v6.2.0 升级要点（后台极简写作页 /admin/write）**：**后端有改动（后台模板 + admin.css + admin 新模块），随 `update.sh` 自动更新；无新依赖，前端（Vue）无改动、无需重建**。上线核验：后台侧栏与仪表盘出现「⚡ 随手写」入口 → 只写正文点发布（或 Ctrl/⌘+Enter）→ 自动取首行当标题、生成摘要、默认发布，页面留在 `/admin/write` 并提示继续写；展开「更多设置」确认 17 个字段都在。**无接口 / 迁移 / 表结构 / CSP 变化。**

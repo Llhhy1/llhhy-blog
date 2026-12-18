@@ -7,12 +7,12 @@ from flask import request, jsonify, current_app, session
 from .common import (api_bp, db, User, _UPDATE_LOCK, _VER_CHECK_CACHE, rate_limit, client_key)
 
 
-# ---------- 完整接口文档（v5.3.0）----------
+# ---------- 完整接口文档（结构化，前台 /docs 的数据源）----------
 
-# 渲染 128KB 的 API.md 是 CPU 密集操作（markdown + bleach，实测数百毫秒），
-# 绝不能每次请求都算。缓存键用**文件 mtime + 大小** —— 文档一改，mtime 就变，
-# 缓存自动失效，不需要在改文档的每一处手工清理。
-_API_DOC_CACHE = {"key": None, "html": ""}
+# 解析 + 渲染整份 API.md 是 CPU 密集操作（markdown + bleach，实测数百毫秒），
+# 绝不能每次请求都算。缓存键 = 文件 mtime_ns + 大小 + 运行时路由签名 ——
+# 文档一改缓存自动失效；运行时新增/删除路由同样立即反映到文档目录。
+_API_DOC_CACHE = {"key": None, "spec": None}
 
 
 def _api_doc_path():
@@ -22,51 +22,82 @@ def _api_doc_path():
     return os.path.join(pkg, "API.md")
 
 
+def _route_signature(routes):
+    return "|".join("%s %s" % (r["method"], r["path"]) for r in routes)
+
+
+def _docs_response(payload):
+    """结构化文档响应：显式禁用 HTTP 缓存，保证刷新页面即拿到最新文档。"""
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @api_bp.route("/docs")
 def api_docs():
-    """完整接口文档（给前台 `/docs` 页的「完整接口清单」用）。
+    """完整接口文档（前台 `/docs` 页的数据源，结构化 JSON）。
 
     ## 为什么要有这个接口
 
-    `myblog/API.md` 是**唯一权威**的接口清单（v5.2.5 重写后覆盖 176 条 `/api/*`
-    + 17 条后台 JSON 接口）。但前台 `/docs` 页面原本是另一份**手写的**摘要文档 ——
-    两份独立维护，改了 API.md 页面不会跟着变（这正是 v5.2.5 之后实际遇到的问题：
-    「文档怎么没更新」）。
+    `myblog/API.md` 是唯一权威的接口清单，但前台页面不能只靠「整篇 HTML 铺出来」：
+    190 多条接口平铺在一页里既难找也难读。本接口把同一份 API.md 解析成
+    「指南 / 模块 / 接口 / 字段」结构，前端据此做分页式文档（侧栏目录、单接口页、
+    搜索、深链），内容仍然只在 API.md 维护一份。
 
-    本接口把 API.md 渲染好交给前端，让页面直接**消费唯一数据源**，
-    而不是再维护第二份手写清单。
+    ## 实时同步
+
+    - API.md 变更（mtime/size 变化）→ 缓存自动失效，页面立刻读到新内容；
+    - 每次构建还会比对当前 Flask `url_map`：运行时已有、API.md 尚未收录的接口
+      会自动进目录（`auto: true`，说明取视图 docstring），改了路由忘了写文档时
+      页面不会滞后；正式条目仍由同步守卫（CI）要求补齐。
+    - 响应里的 `version` 取运行时 APP_VERSION，不写死。
 
     ## 安全
 
-    - 复用 `utils.render_markdown`（markdown → bleach 白名单清洗），
-      不新写渲染逻辑，也就不会引入与正文不同的 XSS 口径；
-    - 源文件是仓库内的 `API.md`（**不是用户输入**），且已过一遍清洗；
-    - 文件不存在 / 读取失败 → 返回 `available: false` + 空 html，
-      前端据此显示提示，**不让文档缺失变成 500**；
-    - 公开接口（文档本身公开），但**不回显文件路径**等内部细节。
+    - 所有 md → HTML 都走 `utils.render_markdown`（bleach 白名单清洗）；
+    - 源文件是仓库内的 `API.md`（不是用户输入）；
+    - 文件缺失 / 读取失败 → `available: false`（HTTP 200，不让文档缺失变成 500）；
+    - 公开接口，不回显服务器路径等内部细节。
     """
+    from config import APP_VERSION
+    from docs_spec import build_docs_spec, collect_live_routes
+
+    base = {
+        "available": False,
+        "version": APP_VERSION,
+        "title": "API 文档",
+        "doc_version": "",
+        "updated_at": "",
+        "note": "",
+        "guides": [],
+        "modules": [],
+        "counts": {"endpoints": 0, "documented": 0, "auto_added": 0,
+                   "modules": 0, "guides": 0},
+    }
     path = _api_doc_path()
     try:
         st = os.stat(path)
     except OSError:
-        return jsonify({"available": False, "html": "", "reason": "文档文件不可用"})
+        return _docs_response({**base, "reason": "文档文件不可用"})
 
-    key = "%s|%s" % (int(st.st_mtime), st.st_size)
+    routes = collect_live_routes(current_app._get_current_object())
+    key = (st.st_mtime_ns, st.st_size, _route_signature(routes))
     if _API_DOC_CACHE["key"] != key:
         try:
             with open(path, encoding="utf-8") as f:
                 raw = f.read()
         except OSError:
-            return jsonify({"available": False, "html": "", "reason": "文档读取失败"})
+            return _docs_response({**base, "reason": "文档读取失败"})
         try:
-            from utils import render_markdown
-            html = render_markdown(raw)
+            spec = build_docs_spec(raw, routes)
         except Exception:
-            return jsonify({"available": False, "html": "",
-                            "reason": "文档渲染失败"})
+            return _docs_response({**base, "reason": "文档渲染失败"})
         _API_DOC_CACHE["key"] = key
-        _API_DOC_CACHE["html"] = html
-    return jsonify({"available": True, "html": _API_DOC_CACHE["html"]})
+        _API_DOC_CACHE["spec"] = spec
+
+    payload = dict(_API_DOC_CACHE["spec"])
+    payload["version"] = APP_VERSION
+    return _docs_response(payload)
 
 
 # ---------- 存活探针（v3.20.0 新增）----------

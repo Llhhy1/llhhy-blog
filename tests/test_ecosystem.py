@@ -268,7 +268,11 @@ def test_拒绝非字典(app):
 # ---------- 中心端：统计 ----------
 
 
-def test_统计总站点与活跃数(app):
+def test_统计只计在线站点不再被僵尸行虚高(app):
+    """v6.5.0 口径：total/active/online 只算近 2 小时内有心跳的站点。
+
+    旧实现 total=所有历史行（含 40 天前已死的僵尸行），看起来「很多人在用其实没有」。
+    """
     from models import EcosystemSite
     from _time import utcnow
     import datetime
@@ -278,17 +282,19 @@ def test_统计总站点与活跃数(app):
         db.session.add(EcosystemSite(site_key="a" * 32, url="https://a.example.com",
                                      version="4.7.5", listed=True,
                                      first_seen=now, last_seen=now))
-        # 40 天前的心跳 = 陈旧站点：仍计数，但不该出现在公开展示列表里
+        # 40 天前的心跳 = 陈旧站点：不计数、不展示
         db.session.add(EcosystemSite(site_key="b" * 32, url="https://b.example.com",
                                      version="4.7.5", listed=True,
                                      first_seen=now - datetime.timedelta(days=40),
                                      last_seen=now - datetime.timedelta(days=40)))
         db.session.commit()
         s = ecosystem.stats()
-        assert s["total"] == 2
-        assert s["active"] == 1, "24 小时内有活动的才算活跃"
-        assert len(s["sites"]) == 1, "只列出 24 小时内有心跳的站点（陈旧的已 prune / 不展示）"
+        assert s["total"] == 1, "离线僵尸行不得计入公开的 total"
+        assert s["active"] == 1 and s["online"] == 1, "只算在线窗口内有心跳的站点"
+        assert s["online_hours"] == ecosystem.ONLINE_HOURS == 2
+        assert len(s["sites"]) == 1, "只列出在线且有心跳的站点"
         assert s["sites"][0]["url"] == "https://a.example.com"
+        assert s["sites"][0]["ago_minutes"] == 0
 
 
 def test_不愿公开的站点只计数不展示(app):

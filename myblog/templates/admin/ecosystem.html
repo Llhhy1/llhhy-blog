@@ -1,0 +1,98 @@
+{% extends "admin/base.html" %}
+{% from "admin/_components.html" import btn, empty_state %}
+{% block title %}生态管理{% endblock %}
+{% block content %}
+<div class="eco-admin">
+  <h1 class="page-title">🌐 生态管理
+    <span class="stats-updated">在线判据：近 {{ online_hours }} 小时内有心跳</span>
+  </h1>
+  <p class="page-desc">
+    管理前台 <a href="/ecosystem" target="_blank" rel="noopener">/ecosystem</a> 展示的站点注册表。前台只展示「在线 + 愿意公开 + 未被隐藏」的站点；
+    心跳每小时一次，<b>{{ online_hours }} 小时</b>内无心跳即视为离线并退出公开统计。系统每小时自动清理超过 {{ prune_hours }} 小时无心跳的记录，
+    也可点下方按钮立即清理，或逐条「验证 / 隐藏 / 删除」。
+    「验证」由服务器请求该站点的 <code>/api/health</code>（仅公网 http/https、超时 6 秒、不跟随跳转），
+    只确认站点是否真的活着且是本系统，不会伪造或刷新它的心跳时间。
+  </p>
+
+  <div class="eco-admin-cards">
+    <div class="eco-admin-stat"><span class="num">{{ online }}</span><span class="lbl">当前在线站点（含匿名/已隐藏）</span></div>
+    <div class="eco-admin-stat"><span class="num">{{ total_rows }}</span><span class="lbl">注册表总记录</span></div>
+    <div class="eco-admin-stat"><span class="num">{{ offline }}</span><span class="lbl">离线记录（待清理）</span></div>
+    <div class="eco-admin-stat"><span class="num">{{ hidden }}</span><span class="lbl">已被隐藏</span></div>
+  </div>
+
+  <div class="eco-admin-toolbar">
+    <form method="POST" action="{{ url_for('admin.ecosystem_prune') }}" class="eco-inline-form"
+          onsubmit="return confirm('确认立即清理超过 {{ online_hours }} 小时无心跳的离线站点？此操作会删除记录。');">
+      {{ csrf_input() }}
+      <button type="submit" class="btn danger">立即清理离线站点（超过 {{ online_hours }} 小时）</button>
+    </form>
+    {{ btn('刷新列表', url_for('admin.ecosystem_admin')) }}
+    <span class="eco-admin-hint">公开统计与列表均为实时计算；核验结果仅作参考。</span>
+  </div>
+
+  <div class="stats-card">
+    <h3>站点注册表（{{ total_rows }} 条）</h3>
+    {% if rows %}
+    <table class="admin-table">
+      <thead>
+        <tr><th>站点</th><th>版本</th><th>状态</th><th>最近心跳</th><th>上次核验</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td data-label="站点">
+            {% if r.url %}
+              <a href="{{ r.url }}" target="_blank" rel="noopener nofollow" class="eco-url">{{ r.url }}</a>
+            {% else %}
+              <span class="eco-muted">匿名站点（未公开地址）</span>
+            {% endif %}
+            <div class="eco-meta">
+              <span class="eco-key">ID {{ r.site_key_short }}…</span>
+              {% if r.is_self %}<span class="eco-badge is-self">本机</span>{% endif %}
+              {% if r.listed %}<span class="eco-badge is-listed">公开</span>{% else %}<span class="eco-badge is-anon">匿名</span>{% endif %}
+              {% if r.hidden %}<span class="eco-badge is-hidden">已隐藏</span>{% endif %}
+            </div>
+          </td>
+          <td data-label="版本">{% if r.version %}<span class="eco-tag">v{{ r.version }}</span>{% else %}—{% endif %}</td>
+          <td data-label="状态">
+            {% if r.online %}<span class="eco-badge is-online">在线</span>{% else %}<span class="eco-badge is-offline">离线</span>{% endif %}
+          </td>
+          <td data-label="最近心跳">
+            {{ r.last_seen or '—' }}
+            <div class="eco-meta">{{ r.ago_text }} · 首次 {{ r.first_seen or '—' }}</div>
+          </td>
+          <td data-label="上次核验">
+            {% if r.verify %}
+              <span class="{{ 'eco-verify-ok' if r.verify.ok else 'eco-verify-fail' }}">{{ '✓ 可达' if r.verify.ok else '✗ 不可达' }}</span>
+              <div class="eco-meta">{{ r.verify.checked_at }} · {{ r.verify.message }}</div>
+            {% else %}
+              <span class="eco-verify-none">尚未核验</span>
+            {% endif %}
+          </td>
+          <td data-label="操作">
+            <form method="POST" action="{{ url_for('admin.ecosystem_site_verify', site_id=r.id) }}" class="eco-inline-form">
+              {{ csrf_input() }}
+              <button type="submit" class="btn btn-mini">验证</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.ecosystem_site_hidden', site_id=r.id) }}" class="eco-inline-form">
+              {{ csrf_input() }}
+              <input type="hidden" name="hide" value="{{ '0' if r.hidden else '1' }}">
+              <button type="submit" class="btn btn-mini">{{ '恢复展示' if r.hidden else '隐藏' }}</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.ecosystem_site_delete', site_id=r.id) }}" class="eco-inline-form"
+                  onsubmit="return confirm('确认删除该站点记录？删除后不可恢复（对方下次心跳会自动重新登记）。');">
+              {{ csrf_input() }}
+              <button type="submit" class="btn btn-mini danger">删除</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      {{ empty_state('注册表里还没有站点记录。部署实例向本站发出心跳后会出现在这里。') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

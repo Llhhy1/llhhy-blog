@@ -100,6 +100,8 @@
         {% if current_user.is_super %}
         <a href="{{ url_for('admin.ai_summary') }}" class="{{ 'active' if ep == 'admin.ai_summary' }}"><span class="nav-emoji">🤖</span>AI 摘要</a>
         <a href="{{ url_for('admin.seo_console') }}" class="{{ 'active' if ep.startswith('admin.seo_') }}"><span class="nav-emoji">🔍</span>收录</a>
+        {# v6.5.0 生态管理：站点注册表核验 / 隐藏 / 删除 / 立即清理（仅超管，中心端数据） #}
+        <a href="{{ url_for('admin.ecosystem_admin') }}" class="{{ 'active' if ep == 'admin.ecosystem_admin' }}"><span class="nav-emoji">🌐</span>生态管理</a>
         <a href="{{ url_for('admin.settings') }}" class="{{ 'active' if ep == 'admin.settings' }}"><span class="nav-emoji">⚙️</span>站点设置</a>
         <a href="{{ url_for('admin.theme_center') }}" class="{{ 'active' if ep == 'admin.theme_center' }}"><span class="nav-emoji">🎨</span>主题中心</a>
         <a href="{{ url_for('admin.email_settings') }}" class="{{ 'active' if ep == 'admin.email_settings' }}"><span class="nav-emoji">📧</span>邮件设置</a>

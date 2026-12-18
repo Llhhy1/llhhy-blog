@@ -376,6 +376,8 @@
           取消「公开展示本站」则心跳<b>连 URL 都不带</b>（只计数，匿名）。
           中心地址必须是<b>公网</b>地址（本机或内网会被拒绝）。
           心跳里的数据是<b>自报</b>的，任何人都能伪造，因此前台会如实标注。
+          中心端可在后台「🌐 生态管理」查看注册表，并逐条<b>核验站点是否真实存在</b>、隐藏或删除；
+          前台只统计近 2 小时内有过心跳的站点。
         </p>
         <div class="field">
           <label class="checkbox-row"><input type="checkbox" name="ecosystem_opt_in" {{ 'checked' if settings.ecosystem_opt_in != 'false' }}> <span>参与生态统计（默认开启，取消勾选即完全停止上报）</span></label>

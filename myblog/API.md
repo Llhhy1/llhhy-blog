@@ -1,6 +1,6 @@
 # llhhy-blog API 文档
 
-> 版本：**v6.4.0**（2026-12-18 同步：前台 `/docs` 文档页重做为三栏式接口手册；`GET /api/docs` 改返回结构化 JSON（指南 / 模块 / 接口 / 字段），按 `API.md` 与运行时路由实时构建；接口总数与路径不变，向后兼容）
+> 版本：**v6.5.0**（2026-12-19 同步：生态统计改为实时口径——`GET /api/ecosystem/stats` 只统计近 2 小时有心跳且未被后台隐藏的站点；新增后台「生态管理」页（核验 / 隐藏 / 删除 / 立即清理）；接口路径与接口总数不变，向后兼容）
 >
 > 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **177 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
@@ -1722,13 +1722,13 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 - 失败：`400 {"error": "bad payload"}` / `400 {"error": "bad site_key"}` / `400 {"error": "bad url"}` / `400 {"error": "url too long"}` / `400 {"error": "write failed"}`、`429 {"error": "rate limited"}`（每 IP 每分钟 30 次）
 - 备注：CSRF 豁免端点（上报方是后台定时任务，无会话无 token）
 
-### `GET /api/ecosystem/stats` — 站点注册表统计
+### `GET /api/ecosystem/stats` — 站点注册表实时统计
 
 - 鉴权：公开
-- 说明：返回总站点数 / 近 24 小时活跃数 / 愿意公开列出的站点列表（最多 60 条，按 `last_seen` 倒序）
+- 说明：只统计**当前在线**（近 2 小时内有心跳）且未被管理员隐藏的站点。`total` / `active` / `online` 均等于当前在线站点数（含匿名站点）；`listed` 与 `sites` 只含其中愿意公开展示（`listed=1`）的站点，最多 60 条，按 `last_seen` 倒序。时间字段为北京时间。离线站点不计数、不展示，并会被定时任务按 3 小时阈值清理；中心端后台「生态管理」可逐条核验是否存在、隐藏/恢复展示、删除，以及立即清理离线站点。
 - 请求：无
-- 成功：`200 {"total": 0, "active": 0, "sites": [{"url","version","first_seen","last_seen"}], "active_hours": 24}`
-- 失败：无限流时仍返回 `200`，但内容为空壳 `{"total": 0, "active": 0, "sites": []}`（每 IP 每分钟 60 次）
+- 成功：`200 {"total": 0, "active": 0, "online": 0, "listed": 0, "online_hours": 2, "active_hours": 2, "updated_at": "2026-12-19 00:55:00", "sites": [{"url","version","first_seen","last_seen","ago_minutes"}]}`
+- 失败：无限流时仍返回 `200` 空壳（字段同上、数值为 0、`sites: []`；每 IP 每分钟 60 次）
 
 该模块源码位置：`myblog/api/ecosystem.py`、`myblog/ecosystem.py`
 
@@ -1846,7 +1846,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
   分页式接口手册（左侧目录、单接口页、搜索、深链）。**页面与仓库文档同源**，不再有
   第二份手写清单；同时比对运行时 `url_map`，自动收录文档尚未写入但已注册的接口。
 - 请求：无
-- 成功：`200 {"available": true, "version": "6.4.0", "doc_version": "6.4.0", "updated_at": "2026-12-18", "guides": [{"id", "title", "html"}], "modules": [{"id", "title", "tag", "overview_html", "count", "endpoints": [{"id", "methods", "path", "title", "auth", "fields", "footer_html", "auto"}]}], "counts": {"endpoints": 192, "documented": 192, "auto_added": 0, "modules": 25, "guides": 5}}`
+- 成功：`200 {"available": true, "version": "6.5.0", "doc_version": "6.5.0", "updated_at": "2026-12-19", "guides": [{"id", "title", "html"}], "modules": [{"id", "title", "tag", "overview_html", "count", "endpoints": [{"id", "methods", "path", "title", "auth", "fields", "footer_html", "auto"}]}], "counts": {"endpoints": 192, "documented": 192, "auto_added": 0, "modules": 25, "guides": 5}}`
   （所有 `html` 均为 markdown 经 bleach 白名单清洗后的结果；`auth.level` 取
   `public` / `login` / `admin` / `super` / `key` / `unknown`）
 - 失败：`200 {"available": false, "reason": "文档文件不可用", "guides": [], "modules": [], "counts": {...}}`

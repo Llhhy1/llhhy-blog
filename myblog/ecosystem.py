@@ -47,9 +47,18 @@ _MAX_URL = 300
 # 自部署者可在设置里改成自己的中心；留空即回退到这里。
 DEFAULT_CENTER = "https://www.llhhy.cn"
 
-# 离线站点清理阈值（小时）。心跳每小时一次，24h ≈ 24 次连续错过，足以判定
-# 「这个部署已经不在了」（关站 / 换了 center / 取消上报）。见 prune_stale_sites。
-PRUNE_STALE_HOURS = 24
+# v6.5.0：在线判据与清理阈值收紧。
+# 心跳每小时一次 —— 2 小时无心跳即视为离线（原 24h 太久：关站/取消上报后
+# 还会在「站点数」里挂一整天，看起来很多人用其实没几个）。
+ONLINE_HOURS = 2
+
+# 自动清理阈值（小时）：超过 3 小时无心跳从注册表硬删。被删后对方下次心跳
+# 会按原 site_key 重新登记（无副作用）；后台也可逐条删除/手动清理。
+PRUNE_STALE_HOURS = 3
+
+# 后台管理用 Setting 键（不建表、不改结构）：隐藏列表 + 最近一次核验结果。
+KEY_HIDDEN = "ecosystem_hidden_sites"     # JSON 数组：管理员从公开展示里隐藏的 site_key
+KEY_VERIFY = "ecosystem_verify_results"   # JSON 对象：site_key -> 最近一次核验结果
 
 
 # ---------- 客户端侧 ----------
@@ -235,30 +244,317 @@ def receive_heartbeat(data):
         return False, "write failed"
 
 
-def stats(active_hours=24, list_limit=60):
-    """中心端统计：总站点数 / 近 N 小时活跃数 / 可公开展示的站点列表。
+# ---------- 后台管理元数据（Setting KV，不改表结构） ----------
 
-    ⚠️ 展示窗口与 prune 阈值一致（默认 24h）：超过 24h 无心跳的站点会被
-    prune_stale_sites 硬删，这里再多一层防御，保证列表里不会出现僵尸站点。
+
+def _load_json_setting(key, default):
+    from utils.settings import get_setting
+    raw = get_setting(key)
+    if not raw:
+        return default
+    try:
+        val = json.loads(raw)
+    except Exception:  # noqa: BLE001
+        return default
+    return val if isinstance(val, type(default)) else default
+
+
+def _save_json_setting(key, value):
+    from models import db, Setting
+    try:
+        row = Setting.query.filter_by(key=key).first()
+        payload = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        if row:
+            row.value = payload
+        else:
+            db.session.add(Setting(key=key, value=payload))
+        db.session.commit()
+        return True
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        logger.warning("[ECOSYSTEM] 写入设置 %s 失败：%s", key, str(e)[:120])
+        return False
+
+
+def hidden_keys():
+    """管理员隐藏的 site_key 集合（不参与任何公开统计与展示）。"""
+    raw = _load_json_setting(KEY_HIDDEN, [])
+    return {str(x) for x in raw if isinstance(x, str) and x}
+
+
+def set_site_hidden(site_key, hidden):
+    """隐藏 / 恢复某个站点（只影响公开展示与统计，不删数据）。"""
+    keys = hidden_keys()
+    if hidden:
+        keys.add(str(site_key))
+    else:
+        keys.discard(str(site_key))
+    return _save_json_setting(KEY_HIDDEN, sorted(keys)[:2000])
+
+
+def verify_results():
+    """最近一次人工核验结果：site_key -> {ok, status, message, checked_at}。"""
+    raw = _load_json_setting(KEY_VERIFY, {})
+    return raw if isinstance(raw, dict) else {}
+
+
+def _record_verify(site_key, result):
+    data = verify_results()
+    data[str(site_key)] = {
+        "ok": bool(result.get("ok")),
+        "status": int(result.get("status") or 0),
+        "message": str(result.get("message") or "")[:120],
+        "checked_at": _bj_now("%Y-%m-%d %H:%M"),
+    }
+    if len(data) > 500:
+        # 理论上限（行的数量级远小于它）；只保留插入顺序里最近的 500 条
+        data = dict(list(data.items())[-500:])
+    _save_json_setting(KEY_VERIFY, data)
+
+
+def _bj_now(fmt="%Y-%m-%d %H:%M"):
+    from utils.timeutil import fmt_bj
+    return fmt_bj(utcnow(), fmt)
+
+
+def forget_site_meta(site_key):
+    """删除某站点时同步清掉它的隐藏标记与核验结果。"""
+    sk = str(site_key)
+    keys = hidden_keys()
+    if sk in keys:
+        keys.discard(sk)
+        _save_json_setting(KEY_HIDDEN, sorted(keys))
+    data = verify_results()
+    if sk in data:
+        data.pop(sk, None)
+        _save_json_setting(KEY_VERIFY, data)
+
+
+def cleanup_orphan_meta():
+    """清掉注册表里已不存在站点的隐藏标记 / 核验记录。"""
+    from models import db, EcosystemSite
+    try:
+        existing = {k for (k,) in db.session.query(EcosystemSite.site_key).all()}
+    except Exception:  # noqa: BLE001
+        return
+    keys = hidden_keys()
+    kept = keys & existing
+    if kept != keys:
+        _save_json_setting(KEY_HIDDEN, sorted(kept))
+    data = verify_results()
+    kept_verify = {k: v for k, v in data.items() if k in existing}
+    if kept_verify != data:
+        _save_json_setting(KEY_VERIFY, kept_verify)
+
+
+# ---------- 后台单站管理：核验 / 删除 / 隐藏 ----------
+
+
+def probe_site(url):
+    """探测一个站点是否真实可达且是本系统（服务端出站，走统一 SSRF 防护）。
+
+    返回 ``{"ok", "status", "message", "version"}``。**绝不抛异常**。
+    请求目标固定为 ``{站点地址}/api/health``：
+      - 走 `outbound.open_url`（仅 http/https、仅公网解析 IP、禁跟随 3xx、
+        固定已校验 IP，防 DNS rebinding / 内网探测）；
+      - 只读最多 4KB 响应体；超时 6s；
+      - 不把原始异常/响应体回显给页面，只给简短可读结论。
+    """
+    out = {"ok": False, "status": 0, "message": "", "version": ""}
+    u = (url or "").strip()
+    if not u:
+        out["message"] = "匿名站点未公开地址，无法验证"
+        return out
+    if not u.lower().startswith(("http://", "https://")):
+        out["message"] = "站点地址不是 http/https，无法验证"
+        return out
+    target = u.rstrip("/") + "/api/health"
+    import urllib.error
+    from outbound import OutboundRejected, open_url
+    status, raw = 0, b""
+    try:
+        with open_url(target, timeout=6, method="GET",
+                      headers={"Accept": "application/json",
+                               "User-Agent": "llhhy-blog-eco-verify/1.0"}) as resp:
+            status = int(getattr(resp, "status", 0) or 0)
+            raw = resp.read(4096)
+    except OutboundRejected:
+        out["message"] = "地址未通过出站安全校验（仅允许公网 http/https）"
+        return out
+    except urllib.error.HTTPError as e:
+        status = int(e.code or 0)
+        try:
+            raw = e.read(4096)
+        except Exception:  # noqa: BLE001
+            raw = b""
+    except Exception as e:  # noqa: BLE001
+        name = type(e).__name__
+        out["message"] = "无法连接（%s）" % (name[:40])
+        return out
+
+    data = None
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except Exception:  # noqa: BLE001
+        data = None
+    if isinstance(data, dict):
+        out["version"] = str(data.get("version") or "")[:32]
+    out["status"] = status
+    if status == 200 and isinstance(data, dict) and data.get("ok") is True:
+        out["ok"] = True
+        v = out["version"]
+        out["message"] = "已验证可达" + ("（v%s）" % v if v else "")
+    elif status == 503 and isinstance(data, dict) and data.get("ok") is False:
+        out["message"] = "站点可达，但健康检查失败（数据库异常）"
+    elif 200 <= status < 300:
+        out["message"] = "可访问，但未返回本系统的健康检查响应（可能已停用或不是本系统）"
+    elif status:
+        out["message"] = "HTTP %d" % status
+    else:
+        out["message"] = "未收到有效响应"
+    return out
+
+
+def verify_site(row):
+    """核验一条注册表记录并记录最近一次结果；返回 probe_site 的结果。"""
+    res = probe_site(getattr(row, "url", "") or "")
+    try:
+        _record_verify(row.site_key, res)
+    except Exception:  # noqa: BLE001
+        pass
+    return res
+
+
+def delete_site(site_id):
+    """后台：删除单条注册表记录（并清掉其隐藏/核验元数据）。返回是否删除。"""
+    from models import db, EcosystemSite
+    try:
+        row = db.session.get(EcosystemSite, site_id)
+        if not row:
+            return False
+        sk = row.site_key
+        db.session.delete(row)
+        db.session.commit()
+        forget_site_meta(sk)
+        return True
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        logger.warning("[ECOSYSTEM] 删除站点记录失败：%s", str(e)[:120])
+        return False
+
+
+def _is_fresh(last_seen, now, hours):
+    return bool(last_seen and last_seen >= now - datetime.timedelta(hours=hours))
+
+
+def _ago_minutes(last_seen, now):
+    if not last_seen:
+        return None
+    return max(0, int((now - last_seen).total_seconds() // 60))
+
+
+def _ago_text(minutes):
+    if minutes is None:
+        return "—"
+    if minutes < 1:
+        return "刚刚"
+    if minutes < 60:
+        return "%d 分钟前" % minutes
+    if minutes < 1440:
+        return "%d 小时前" % (minutes // 60)
+    return "%d 天前" % (minutes // 1440)
+
+
+def empty_stats(active_hours=ONLINE_HOURS):
+    """无数据 / 限流时的空壳（字段与 stats() 保持一致）。"""
+    return {"total": 0, "active": 0, "online": 0, "listed": 0,
+            "online_hours": active_hours, "active_hours": active_hours,
+            "updated_at": _bj_now("%Y-%m-%d %H:%M:%S"), "sites": []}
+
+
+def admin_snapshot():
+    """后台生态管理页所需的全量快照（含离线行、隐藏标记、最近核验）。"""
+    from models import EcosystemSite
+    now = utcnow()
+    hidden = hidden_keys()
+    verify = verify_results()
+    self_key = _stored_site_key()
+    rows = []
+    online = 0
+    for r in EcosystemSite.query.all():
+        fresh = _is_fresh(r.last_seen, now, ONLINE_HOURS)
+        if fresh:
+            online += 1
+        mins = _ago_minutes(r.last_seen, now)
+        rows.append({
+            "id": r.id,
+            "url": r.url or "",
+            "site_key": r.site_key or "",
+            "site_key_short": (r.site_key or "")[:10],
+            "version": r.version or "",
+            "listed": bool(r.listed),
+            "hidden": r.site_key in hidden,
+            "online": fresh,
+            "is_self": bool(self_key and r.site_key == self_key),
+            "first_seen": fmt_bj_safe(r.first_seen, "%Y-%m-%d %H:%M"),
+            "last_seen": fmt_bj_safe(r.last_seen, "%Y-%m-%d %H:%M"),
+            "ago_minutes": mins,
+            "ago_text": _ago_text(mins),
+            "verify": verify.get(r.site_key) if isinstance(verify.get(r.site_key), dict) else None,
+        })
+    rows.sort(key=lambda x: (0 if x["online"] else 1,
+                             -(x["ago_minutes"] if x["ago_minutes"] is not None else 10 ** 9)))
+    hidden_count = sum(1 for x in rows if x["hidden"])
+    return {
+        "rows": rows,
+        "total_rows": len(rows),
+        "online": online,
+        "offline": len(rows) - online,
+        "hidden": hidden_count,
+        "online_hours": ONLINE_HOURS,
+        "prune_hours": PRUNE_STALE_HOURS,
+    }
+
+
+def fmt_bj_safe(dt, fmt="%Y-%m-%d %H:%M"):
+    from utils.timeutil import fmt_bj
+    try:
+        return fmt_bj(dt, fmt)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def stats(active_hours=ONLINE_HOURS, list_limit=60):
+    """中心端公开统计：**只统计当前在线且未被管理员隐藏的站点**。
+
+    v6.5.0 改口径：原先 `total` 统计所有历史行（含 40 天前已死的僵尸行），
+    会让人觉得「很多人在用其实没有」。现在：
+      - `total` / `active` / `online` 都只算「近 `active_hours` 小时内有心跳、
+        且未被后台隐藏」的站点（含匿名站点，匿名只计数不展示）；
+      - `listed` / `sites` 只含愿意公开展示（`listed=1`）的在线站点；
+      - 时间统一按北京时间输出；离线行由 prune_stale_sites 按 3h 阈值自动清理。
     """
     from models import EcosystemSite
-    out = {"total": 0, "active": 0, "sites": [], "active_hours": active_hours}
+    now = utcnow()
+    out = empty_stats(active_hours)
+    out["updated_at"] = _bj_now("%Y-%m-%d %H:%M:%S")
     try:
-        all_rows = EcosystemSite.query.all()
-        out["total"] = len(all_rows)
-        cutoff = utcnow() - datetime.timedelta(hours=active_hours)
-        recent = [r for r in all_rows if r.last_seen and r.last_seen >= cutoff]
+        hidden = hidden_keys()
+        recent = [r for r in EcosystemSite.query.all()
+                  if r.site_key not in hidden and _is_fresh(r.last_seen, now, active_hours)]
+        out["total"] = len(recent)
         out["active"] = len(recent)
-        # 公开展示：作者愿意列出（listed=1）且近 active_hours 小时内有心跳
-        # （prune 已清掉更旧的，这里再兜底一次）
-        shown = [r for r in all_rows if r.listed and r.last_seen and r.last_seen >= cutoff]
-        shown.sort(key=lambda r: r.last_seen or utcnow(), reverse=True)
+        out["online"] = len(recent)
+        shown = [r for r in recent if r.listed]
+        shown.sort(key=lambda r: r.last_seen or now, reverse=True)
+        out["listed"] = len(shown)
         for r in shown[:list_limit]:
             out["sites"].append({
                 "url": r.url,
                 "version": r.version,
-                "first_seen": (r.first_seen.strftime("%Y-%m-%d %H:%M") if r.first_seen else ""),
-                "last_seen": (r.last_seen.strftime("%Y-%m-%d %H:%M") if r.last_seen else ""),
+                "first_seen": fmt_bj_safe(r.first_seen, "%Y-%m-%d %H:%M"),
+                "last_seen": fmt_bj_safe(r.last_seen, "%Y-%m-%d %H:%M"),
+                "ago_minutes": _ago_minutes(r.last_seen, now),
             })
     except Exception as e:  # noqa: BLE001
         logger.warning("[ECOSYSTEM] 统计失败：%s", str(e)[:120])
@@ -281,8 +577,9 @@ def _stored_site_key():
 def prune_stale_sites(stale_hours=PRUNE_STALE_HOURS, exclude_self=True):
     """中心端：删除超过 stale_hours 小时没有心跳的站点。
 
-    心跳是每小时一次。24 小时 = 24 次错过的心跳，足以判定「这个部署已经不在了」
-    （关站 / 改了 center / 取消上报）。硬删而不是「只不展示」，理由：
+    心跳是每小时一次。v6.5.0 起默认阈值为 3 小时（原 24h 太久：僵尸行会一整天
+    撑高「站点数」）；调度每小时执行一次，后台「生态管理」也可手动立即清理 / 逐条删除。
+    硬删而不是「只不展示」，理由：
     - 注册表是自报数据，留一堆永远不跳的僵尸行只会虚高「站点数」；
     - 中心站自己每小时给自己心跳，永远保鲜；`exclude_self` 再上一道闸，
       即使某次心跳偶发失败也不会把自己误删。
@@ -300,6 +597,7 @@ def prune_stale_sites(stale_hours=PRUNE_STALE_HOURS, exclude_self=True):
         n = q.delete(synchronize_session=False)
         if n:
             db.session.commit()
+            cleanup_orphan_meta()
         return n or 0
     except Exception as e:  # noqa: BLE001
         db.session.rollback()

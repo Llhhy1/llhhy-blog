@@ -1033,6 +1033,8 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
 
+> **v6.5.0 升级要点（生态页实时化 + 后台生态管理）**：**前后端都改了 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（`EcosystemView` chunk 与入口 hash 已变）；② 后端：`myblog/ecosystem.py`、`myblog/api/ecosystem.py`、新增 `myblog/admin/ecosystem.py` + 模板 `admin/ecosystem.html` + `admin-pages.css` / `base.html` / `settings.html`，随 `update.sh` 自动覆盖；**无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动**；③ 上线核验：`GET /api/ecosystem/stats` 返回含 `online` / `listed` / `online_hours`（2）/ `updated_at`，`total` 只算在线且未隐藏站点；前台 `/ecosystem` 三张卡 + 刷新按钮 + 每 60 秒自动刷新；后台侧栏出现「🌐 生态管理」，可逐条「验证」（请求站点 `/api/health`，仅公网、6 秒超时）、隐藏/恢复、删除，并可「立即清理离线站点（超过 2 小时）」；清理阈值由 24h 改为 3h（调度仍每小时）。
+
 > **v6.4.0 升级要点（文档页重做 + 结构化 `/api/docs`）**：**前后端都改了 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（主包产物 hash 已变）；② 后端：新增 `myblog/docs_spec.py` 并修改 `myblog/api/system.py`，随 `update.sh` 自动覆盖，无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动；③ 上线核验：打开 `/docs` 看到三栏布局与左侧 25 个模块目录，`Ctrl/⌘+K` 可搜索，接口深链如 `/docs?p=get-api-auth-me` 可直接打开，手机端左上角可拉开目录抽屉；`GET /api/docs` 返回结构化 JSON（含 `guides` / `modules` / `counts`）且响应头 `Cache-Control: no-store`；改一行 `API.md` 后刷新页面内容立即更新。
 
 > **v6.3.0 升级要点（AI 稳定化）**：**纯后端改动（`api/ai.py` + `admin/ai_summary.py` + 2 个后台模板），随 `update.sh` 自动更新；无新依赖、无迁移、无表结构变化、无 Vue 改动 → 前端无需重建**。上线核验：① 后台「AI 摘要」页顶部出现「上次成功 / 上次失败（原因）」；② 点单篇生成或批量生成后立即返回并显示「后台进行中」，不再卡请求；③ 故意填错 Key 时提示可读原因（如 模型鉴权失败 HTTP 401）且旧摘要不被覆盖；④ 超时缩短为 30s、瞬时故障（429/5xx/网络）自动重试 1 次。

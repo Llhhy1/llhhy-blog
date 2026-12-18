@@ -156,3 +156,30 @@ table.cal td.cal-empty{background:var(--surface-2,#fafbfc);}
 [data-theme="dark"] .stats-page .tag-up{background:rgba(72,187,120,.2);color:#63d99a;}
 [data-theme="dark"] .stats-page .tag-down{background:rgba(245,101,101,.2);color:#ff8080;}
 [data-theme="dark"] .stats-page .tag-flat{background:rgba(255,255,255,.1);color:#aeb6c2;}
+
+/* ===== v6.5.0 生态管理页（仅 admin/ecosystem.html 使用） ===== */
+.eco-admin{max-width:1180px;margin:0 auto;}
+.eco-admin-desc,.eco-admin .page-desc{font-size:var(--type-meta, 14px);line-height:var(--leading-loose, 1.75);color:var(--text-muted,#6a717f);margin:0 0 14px;}
+.eco-admin .page-desc b{color:var(--text,#2c2c2c);}
+.eco-admin-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:0 0 16px;}
+.eco-admin-stat{display:flex;flex-direction:column;gap:4px;padding:14px 16px;background:var(--surface,#fff);
+  border:1px solid var(--border,#ececec);border-radius:var(--theme-radius,12px);}
+.eco-admin-stat .num{font-size:var(--type-2xl, 28px);font-weight:700;line-height:var(--leading-tight, 1.3);color:var(--accent,#196ddd);font-variant-numeric:tabular-nums;}
+.eco-admin-stat .lbl{font-size:var(--type-xs, 12px);color:var(--text-muted,#6a717f);line-height:var(--leading-normal, 1.5);}
+.eco-admin-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px;}
+.eco-admin-hint{font-size:var(--type-xs, 12px);color:var(--text-muted,#6a717f);}
+.eco-inline-form{display:inline-block;margin:2px 4px 2px 0;}
+.eco-url{word-break:break-all;}
+.eco-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:4px;font-size:var(--type-xs, 12px);line-height:var(--leading-normal, 1.5);color:var(--text-muted,#6a717f);}
+.eco-key{font-family:ui-monospace,Consolas,monospace;font-size:var(--type-xs, 12px);color:var(--text-muted,#6a717f);}
+.eco-muted{color:var(--text-muted,#6a717f);font-size:var(--type-sm, 13px);}
+.eco-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:var(--type-2xs, 11px);line-height:var(--leading-base, 1.6);color:var(--text-muted,#6a717f);background:var(--surface-2,#f4f6f8);border:1px solid var(--border,#ececec);}
+.eco-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:var(--type-2xs, 11px);line-height:var(--leading-base, 1.6);white-space:nowrap;}
+.eco-badge.is-online{background:rgba(24,128,56,.12);color:var(--success,#188038);border:1px solid rgba(24,128,56,.28);}
+.eco-badge.is-offline{background:rgba(106,113,127,.12);color:var(--text-muted,#6a717f);border:1px solid rgba(106,113,127,.25);}
+.eco-badge.is-hidden{background:rgba(211,66,71,.12);color:var(--danger,#d34247);border:1px solid rgba(211,66,71,.28);}
+.eco-badge.is-self{background:rgba(25,109,221,.12);color:var(--accent,#196ddd);border:1px solid rgba(25,109,221,.28);}
+.eco-badge.is-listed,.eco-badge.is-anon{background:var(--surface-2,#f4f6f8);color:var(--text-muted,#6a717f);border:1px solid var(--border,#ececec);}
+.eco-verify-ok{font-size:var(--type-sm, 13px);color:var(--success,#188038);}
+.eco-verify-fail{font-size:var(--type-sm, 13px);color:var(--danger,#d34247);}
+.eco-verify-none{font-size:var(--type-sm, 13px);color:var(--text-muted,#6a717f);}

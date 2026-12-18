@@ -1005,6 +1005,23 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R188 · v6.5.0（生态页实时化 + 后台生态管理）安全审查
+
+改动面：`myblog/ecosystem.py`（在线口径、隐藏/核验 Setting 元数据、`probe_site` / `delete_site`、后台快照）、`myblog/api/ecosystem.py`（空壳结构）、`myblog/admin/ecosystem.py`（新增 5 个后台路由）、`myblog/templates/admin/ecosystem.html`、`base.html` / `settings.html`、`admin-pages.css`、`vue-frontend/src/views/EcosystemView.vue`、`API.md`、测试。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 新增后台页与 4 个 POST 全部 `@super_required`（未登录/普通用户/普通管理员均 403），写操作走全局 CSRF；公开 `/api/ecosystem/stats` 维持匿名只读 + 每 IP 每分钟 60 次限流；心跳端点限流与校验未放宽 |
+| SSRF / 出站 | 后台「验证」是唯一新增服务端出站点：目标固定 `{站点 url}/api/health`，`url` 必须 http/https；一律走 `outbound.open_url`（仅公网 IP、DNS pinning、禁跟随 3xx、禁环境代理、6s 超时），最多读 4KB；拒绝时仅返回「未通过出站安全校验」，不回显内网地址/解析结果 |
+| DoS / 放大 | 每次验证仅超管手动触发、单次最多 1 个请求 4KB；核验结果字典上限 500、隐藏列表上限 2000；`prune` 只删 SQLite 行且 `exclude_self` 保护本机；公开统计仍无写副作用 |
+| 越权 / 数据暴露 | 公开统计只输出「在线 + 未被隐藏」的站点，不暴露隐藏标记、site_key、核验结果或离线行数；后台页仅超管可见；匿名站点仍只计数不列 URL |
+| 存储 / 完整性 | 无表结构变更、无迁移；隐藏/核验元数据存 Setting 两个固定 JSON 键，删除/清理站点时同步清理孤立键；`verify_site` 不修改 `last_seen`（不伪造心跳）；`delete_site` 失败回滚 |
+| XSS / 注入 | 后台模板全部 Jinja 自动转义（含 URL、版本、核验消息）；前台 Vue 文本插值绑定，外链仅 `^https?://` 且 `rel="noopener nofollow"`；前端 HTML 仍无 `v-html`；ORM 参数化，无拼接 SQL |
+| 审计 | 核验 / 隐藏 / 恢复 / 删除 / 清理均调用 `log_audit`（含目标 id 与结果摘要 ≤200 字符） |
+| 依赖 | 无新增 |
+
+结论：安全面**未见新增可利用面**；新增唯一出站能力（人工核验）已被统一 SSRF 出站层与超管权限双重约束。
+
 ## R187 · v6.4.0（文档页重做 + 结构化 /api/docs）安全审查
 
 改动面：`myblog/docs_spec.py`（新增：API.md 解析 + 运行时路由合并 + 字段页 id）、`myblog/api/system.py`（`GET /api/docs` 改结构化响应 + 文件/路由签名缓存 + `no-store`）、`vue-frontend/src/views/DocsView.vue`（前台文档页重写）、`myblog/API.md` 头与 `/api/docs` 条目、新增守卫。

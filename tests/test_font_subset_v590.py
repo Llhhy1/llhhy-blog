@@ -135,6 +135,12 @@ def test_内置主题包字体栈同步切换():
         for mode, tok in (d.get("tokens") or {}).items():
             if isinstance(tok, dict) and "font_sans" in tok:
                 fs = tok["font_sans"]
+                # v7.1.0：新增内置包「梦屿」刻意走清新无衬线系统栈（二次元白卡气质），
+                # 不参与站内宋体切换；但必须声明通用族结尾，且仍禁止旧字体名（见上方断言）。
+                if d.get("id") == "mengyu":
+                    assert fs.rsplit(",", 1)[-1].strip() == "sans-serif", (
+                        "%s/%s 无衬线主题必须声明 sans-serif 兜底" % (p.name, mode))
+                    continue
                 assert fs.startswith("'%s'" % FAMILY), "%s/%s 首选没换" % (p.name, mode)
                 assert fs.rsplit(",", 1)[-1].strip() == "serif"
 

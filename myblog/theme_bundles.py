@@ -36,7 +36,7 @@ _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,31}$")
 
 # 布局原语：全部是有限枚举或受夹取的数字。刻意不放任意 CSS / DOM 结构，
 # 因为「主题包 = 可分发 JSON」的前提就是表达力可被白名单穷举。
-LAYOUT_MODES = ("classic", "chapter", "reading", "bento", "wiki")
+LAYOUT_MODES = ("classic", "chapter", "dream", "reading", "bento", "wiki")
 CARD_MODES = ("col", "row")
 FRAME_MODES = ("normal", "wide", "frameless")
 SIDEBAR_MODES = ("auto", "show", "hide")

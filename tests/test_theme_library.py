@@ -128,7 +128,8 @@ def test_保存自建主题并出现在库中(app, client):
     d = client.get("/api/theme/library").get_json()
     ids = [it["id"] for it in d["items"]]
     assert item["id"] in ids
-    assert d["builtins"] and d["builtins"][0]["id"] == "zhanghui"
+    builtin_ids = [b["id"] for b in d["builtins"]]
+    assert "zhanghui" in builtin_ids and "mengyu" in builtin_ids
     assert d["limits"]["max_items"] == library.MAX_ITEMS
 
 

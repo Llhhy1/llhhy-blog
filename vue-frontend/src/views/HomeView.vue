@@ -2,6 +2,103 @@
   <!-- v4.6.1 根节点挂 .home-page：首屏要「破框」铺满整屏（整站外框 .site-frame 的
        限宽/边框/圆角会把壁纸套住），破框后下方区块靠 .home-page 重新限宽居中。 -->
   <div class="home-page">
+    <!-- v7.1.0 梦屿（dream）布局：原创二次元清新风。全宽横幅卷首 + 三栏
+         （左站点名片/分类 · 中文章流 · 右搜索/最新/热门）。横幅默认用站内原创插画，
+         站主在后台配了壁纸则壁纸优先；数据全部来自 /api/site 与当前分页，不发额外请求。
+         经典与章回的 DOM 原样保留在下方 v-else 中，一行未改。 -->
+    <template v-if="isDream">
+      <section class="dream-banner" :style="dreamBannerStyle">
+        <div class="dream-banner-inner">
+          <span class="dream-banner-badge">{{ zhLabels.hero_badge || 'DREAM ISLE' }}</span>
+          <h2 class="dream-banner-title">{{ state.site.site_name || state.site.site_title || '我的博客' }}</h2>
+          <p class="dream-banner-sub">{{ state.site.site_description || '记录思考，分享知识' }}</p>
+        </div>
+        <span class="dream-banner-hint" aria-hidden="true">↓</span>
+      </section>
+
+      <div class="dream-shell">
+        <aside class="dream-col dream-col-left" aria-label="站点名片">
+          <section class="dream-card dream-profile">
+            <div class="dream-avatar" aria-hidden="true">{{ dreamAvatar }}</div>
+            <p class="dream-profile-name">{{ state.site.site_name || state.site.site_title || '我的博客' }}</p>
+            <p class="dream-profile-bio">{{ state.site.site_description || '记录思考，分享知识' }}</p>
+            <dl class="dream-profile-stats">
+              <div><dt>文章</dt><dd>{{ dreamStats.posts }}</dd></div>
+              <div><dt>分类</dt><dd>{{ dreamStats.cats }}</dd></div>
+              <div><dt>标签</dt><dd>{{ dreamStats.tags }}</dd></div>
+            </dl>
+            <router-link class="dream-profile-btn" to="/archive">进入归档</router-link>
+            <div v-if="socials.length" class="dream-socials" aria-label="联系方式">
+              <component
+                :is="s.href ? 'a' : 'button'"
+                v-for="s in socials.slice(0, 6)"
+                :key="'dream-' + s.id"
+                class="dream-social-item"
+                :href="s.href || null"
+                :target="s.href ? '_blank' : null"
+                :rel="s.href ? 'noopener' : null"
+                :type="s.href ? null : 'button'"
+                :title="s.meta.label + (s.handle ? '：' + s.handle : '')"
+                @click="s.href ? null : onCopySocial(s)"
+              >{{ s.meta.icon }}</component>
+            </div>
+          </section>
+
+          <section v-if="dreamCats.length" class="dream-card dream-cats">
+            <h3 class="dream-card-title">分类</h3>
+            <ul class="dream-cat-list">
+              <li v-for="c in dreamCats" :key="'dcat-' + c.slug">
+                <router-link :to="`/category/${c.slug}`">
+                  <span class="dream-cat-dot" aria-hidden="true"></span>
+                  <span class="dream-cat-name">{{ c.name }}</span>
+                  <span class="dream-cat-count">{{ c.count }}</span>
+                </router-link>
+              </li>
+            </ul>
+          </section>
+        </aside>
+
+        <div class="dream-col dream-col-main">
+          <div class="dream-feed-head">
+            <div>
+              <span class="dream-feed-eyebrow">{{ zhLabels.volume_en || 'DREAM ISLE' }}</span>
+              <h1 class="dream-feed-title">最新文章</h1>
+            </div>
+            <span class="dream-feed-count">共 {{ total }} 篇</span>
+          </div>
+
+          <template v-if="loading">
+            <div v-for="n in 3" :key="'dream-skel-' + n" class="skel-card dream-skel">
+              <div class="skel-line skel-title"></div>
+              <div class="skel-line"></div>
+              <div class="skel-line skel-short"></div>
+            </div>
+          </template>
+          <template v-else>
+            <p v-if="!items.length" class="empty">还没有文章。</p>
+            <PostCard v-for="(p, i) in items" :key="p.slug" :post="p" v-reveal="i" />
+          </template>
+
+          <nav v-if="!loading && totalPages > 1" class="pagination">
+            <router-link v-if="page > 1" :to="{ query: { page: page - 1 } }">← 上一页</router-link>
+            <span v-else class="disabled">← 上一页</span>
+            <template v-for="(p, i) in pages" :key="i">
+              <span v-if="p === '…'" class="ellipsis">…</span>
+              <span v-else-if="p === page" class="current">{{ p }}</span>
+              <router-link v-else :to="{ query: { page: p } }">{{ p }}</router-link>
+            </template>
+            <router-link v-if="page < totalPages" :to="{ query: { page: page + 1 } }">下一页 →</router-link>
+            <span v-else class="disabled">下一页 →</span>
+          </nav>
+        </div>
+
+        <aside class="dream-col dream-col-right" aria-label="侧栏">
+          <Sidebar />
+        </aside>
+      </div>
+    </template>
+
+    <template v-else>
     <!-- v4.5.0 首页首屏大图：启用壁纸时铺满整屏，站点标题与联系方式图标叠加其上，
          向下滚动即进入文章列表；未配置壁纸时退化为 v3.4.1 的渐变横幅（原观感不变）。
          ⚠️ 亮/暗两套壁纸通过 CSS 变量交给 `[data-theme]` 选择器切换 ——
@@ -107,6 +204,7 @@
                      :to="`/category/${c.slug}`" class="zh-cat-pill">{{ c.name }}</router-link>
       </div>
     </section>
+    </template>
   </div>
 </template>
 
@@ -120,6 +218,8 @@ import Sidebar from "../components/Sidebar.vue";
 import { copyText } from "../lib/clipboard.js";
 import { toastOk, toastErr } from "../lib/toast.js";
 import { toSocialItem } from "../lib/social.js";
+// v7.1.0 梦屿：站内原创横幅插画（AI 生成，无第三方角色/素材版权），Vite 打包后带 hash
+import dreamBannerImg from "../assets/mengyu-banner.webp";
 
 const route = useRoute();
 const items = ref([]);
@@ -258,11 +358,47 @@ const PAGE_SIZE = 8;
 const bundle = computed(() => state.site.theme_bundle || null);
 const isChapter = computed(() => !!(bundle.value && bundle.value.layout
   && bundle.value.layout.mode === "chapter"));
+// v7.1.0 梦屿（dream）：布局判定与主题包同源，缺字段一律回落经典，不白屏。
+const isDream = computed(() => !!(bundle.value && bundle.value.layout
+  && bundle.value.layout.mode === "dream"));
 const zhLabels = computed(() => (bundle.value && bundle.value.labels) || {});
 // v5.6.0 P2：分卷不再硬砍前 4 类 —— 分类有多少就显示多少，列数交给
 // .zh-cat-grid 的 auto-fit 自适应（窄屏仍由既有 820/520 断点收成 2/1 列）。
 // 站主在后台新增分类时，首页分卷区无需改代码即可跟着长。
 const chapterCategories = computed(() => state.site.categories || []);
+
+// ---------- v7.1.0 梦屿：横幅 / 名片 / 分类，全部复用 /api/site 已有数据 ----------
+// 不发额外请求：分类/标签计数/文章总数都在 state.site 里（stats.posts 与当前
+// 分页 total 取其一），社交图标沿用首屏已有的 socials。
+const dreamCats = computed(() => state.site.categories || []);
+const dreamTags = computed(() => state.site.tags || []);
+const dreamStats = computed(() => {
+  const st = state.site.stats || {};
+  const posts = st.posts != null ? Number(st.posts) : Number(total.value || 0);
+  return {
+    posts: Number.isFinite(posts) ? posts : 0,
+    cats: dreamCats.value.length,
+    tags: dreamTags.value.length,
+  };
+});
+// 站内没有头像字段：取站名首字做渐变圆徽（纯文本节点，天然转义，不拉外图）
+const dreamAvatar = computed(() => {
+  const n = String(state.site.site_name || state.site.site_title || "梦").trim();
+  return n ? n.charAt(0).toUpperCase() : "梦";
+});
+// 横幅图源优先级：后台已启用壁纸 → 亮/暗两张壁纸；否则用站内原创插画。
+// 仍写 --dream-banner-light/dark 两变量，由 [data-theme="dark"] 选图（与既有壁纸
+// 机制同款理念），切主题无需重算样式。
+const dreamBannerStyle = computed(() => {
+  const fallback = `url(${JSON.stringify(dreamBannerImg)})`;
+  const wp = wallpaper.value;
+  if (!wp || !wp.enabled || !wallpaperUrl.value) {
+    return { "--dream-banner-light": fallback, "--dream-banner-dark": fallback };
+  }
+  const light = wp.light ? `url(${JSON.stringify(wp.light)})` : fallback;
+  const dark = wp.dark ? `url(${JSON.stringify(wp.dark)})` : light;
+  return { "--dream-banner-light": light, "--dream-banner-dark": dark };
+});
 
 const pages = computed(() => {
   const list = [];

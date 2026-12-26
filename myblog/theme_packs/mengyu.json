@@ -5,7 +5,7 @@
   "en": "Dream Isle",
   "version": "1.0.0",
   "desc": "天蓝清风与白色圆角卡片：全宽动漫横幅卷首、三栏（左名片 / 中文章流 / 右最新）与圆角缩略文章卡。原创实现，不含任何第三方图片、字体或脚本。",
-  "source": "灵感参考：halo-theme-dream（MIT，© 2021 Nineya）；本主题为独立重写，未复用其代码、图片、字体、光标与 Live2D 素材。",
+  "source": "灵感参考：halo-theme-dream（https://github.com/nineya/halo-theme-dream，MIT，© 2021 Nineya）；本主题为独立重写，未复用其代码、图片、字体、光标与 Live2D 素材。",
   "tags": ["二次元", "清新", "三栏"],
   "tokens": {
     "light": {

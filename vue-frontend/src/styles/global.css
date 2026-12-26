@@ -2130,7 +2130,11 @@ button.captcha-img:focus-visible {
   background: transparent; border: 0; border-radius: 0;
   box-shadow: none; overflow: visible;
 }
-:root[data-layout="dream"] .site-frame-inner { padding: 0; }
+/* ⚠️ 内边距只对首页清零（首页自带 .dream-shell 留白，横幅要通栏）；
+   归档 / 统计 / 标签 / 文档等普通页必须保留 .site-frame-inner 默认留白，
+   否则标题、面包屑、正文会紧贴视口左边缘（评审实测）。:has 不支持时退化为
+   首页也带默认留白 —— 只是横幅两侧多 18px，不破版。 */
+:root[data-layout="dream"]:has(.home-page) .site-frame-inner { padding: 0; }
 
 /* 顶栏：半透明毛玻璃 + 天蓝 Logo（滚动前后都读得清） */
 :root[data-layout="dream"] .site-header {

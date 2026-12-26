@@ -11,7 +11,7 @@
 
 ## v7.1.0（2026-12-26 · 新主题「梦屿」：宽幅原创动漫卷首 + 天蓝白卡三栏）
 
-来源：站主希望参考 `halo-theme-dream`（MIT，© 2021 Nineya）做一版二次元清新主题。先核版权：只借鉴「宽幅横幅 + 天蓝白卡三栏」的气质与版式思路，**代码与素材全部独立重写**，未复用其 CSS/JS、图片、字体（WenCang / AlimamaDaoLiTi）、表情、`.cur` 光标、Live2D 模型或 DREAM Logo；来源与独立重写声明写入 `mengyu.json.source` 与 `DESIGN.md §8`。
+来源：站主希望参考 [`halo-theme-dream`](https://github.com/nineya/halo-theme-dream)（MIT，© 2021 Nineya）做一版二次元清新主题。先核版权：只借鉴「宽幅横幅 + 天蓝白卡三栏」的气质与版式思路，**代码与素材全部独立重写**，未复用其 CSS/JS、图片、字体（WenCang / AlimamaDaoLiTi）、表情、`.cur` 光标、Live2D 模型或 DREAM Logo；来源与独立重写声明写入 `mengyu.json.source` 与 `DESIGN.md §8`。
 
 ### 1. 新增内置主题包「梦屿」（id `mengyu`，`layout.mode = "dream"`）
 - 亮色 token：accent `#0b76b0`、天蓝底 `#eef6fd`、白卡 + 大圆角（10/16/22px）+ 蓝调柔和阴影，无衬线系统栈（梦屿专属；章回仍用站内宋体）。暗色由 OKLCH 自动推导；亮/暗 `text` / `text_muted` / `text_faint` / `accent` / `nav_fg` 与 `on_accent` 均 ≥ 4.5:1（三层明度顺序保持）。

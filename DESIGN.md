@@ -122,7 +122,7 @@
 
 `mengyu` 是第二个内置主题包，`layout.mode = "dream"`：
 
-- **灵感来源**：halo-theme-dream（MIT，© 2021 Nineya）的「宽幅动漫横幅 + 天蓝白卡三栏」气质。
+- **灵感来源**：[halo-theme-dream](https://github.com/nineya/halo-theme-dream)（MIT，© 2021 Nineya）的「宽幅动漫横幅 + 天蓝白卡三栏」气质。
   按 MIT 要求保留署名与许可信息（主题包 `source` 字段与本文件）。
 - **独立重写**：**未复用其任何 CSS/JS 代码、图片、字体（WenCang / AlimamaDaoLiTi）、
   表情包、`.cur` 鼠标指针、Live2D 模型或 `DREAM` Logo/文字标**。版权法保护表达不保护

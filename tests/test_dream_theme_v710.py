@@ -243,6 +243,16 @@ def test_三栏折叠挂在既有断点且选择器特异性更高():
     assert "grid-template-columns: 236px minmax(0, 1fr) 292px" in seg
 
 
+def test_非首页保留外框留白不被全局清零():
+    """评审回归：曾把 .site-frame-inner padding 全局清零 → 归档/统计/标签页贴边。"""
+    css = CSS.read_text(encoding="utf-8")
+    seg = _code()
+    assert ':root[data-layout="dream"] .site-frame-inner { padding: 0; }' not in seg, (
+        "不得对全部页面清零内边距（普通页面会贴视口边缘）")
+    assert ':root[data-layout="dream"]:has(.home-page) .site-frame-inner { padding: 0; }' in css, (
+        "只允许首页（.home-page）通栏清零")
+
+
 def test_暗色变量与动效关闭兜底齐全():
     seg = _code()
     dark = _rule(seg, ':root[data-layout="dream"][data-theme="dark"]')

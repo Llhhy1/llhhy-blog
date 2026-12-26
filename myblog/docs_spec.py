@@ -403,9 +403,8 @@ def _module_for_path(modules, path):
     best_len = -1
     for mod in modules:
         prefix = "/api" + mod["tag"]  # /api + /auth → /api/auth
-        if path == prefix or path.startswith(prefix + "/"):
-            if len(prefix) > best_len:
-                best, best_len = mod, len(prefix)
+        if (path == prefix or path.startswith(prefix + "/")) and len(prefix) > best_len:
+            best, best_len = mod, len(prefix)
     return best
 
 

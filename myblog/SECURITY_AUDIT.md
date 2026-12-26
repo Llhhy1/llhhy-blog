@@ -1005,6 +1005,21 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R189 · v7.1.0（新主题「梦屿」：宽幅原创动漫卷首 + 天蓝白卡三栏）安全审查
+
+改动面：新增 `myblog/theme_packs/mengyu.json`（纯声明式主题包）、修改 `myblog/theme_bundles.py`（`LAYOUT_MODES` 加 `dream`）、`myblog/templates/admin/theme_center.html`（布局下拉选项）、前端 `views/HomeView.vue` + `components/PostCard.vue` + `styles/global.css`、新增静态资源 `vue-frontend/src/assets/mengyu-banner.webp`、`DESIGN.md §8`、新增守卫测试。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 无新增路由与写接口；主题激活仍走既有超管 `POST /api/theme`（全局 CSRF），`/api/site` 仍只下发 `public_bundle`（不含 source/version 等后台元数据） |
+| 存储型 XSS / 主题注入 | 新包走既有 `validate_bundle` 白名单（tokens/palette/labels/layout/design 枚举与长度、`css` 仅允许 `.zh-*`/`[data-layout…]` 命名空间且禁 `url(`/`@import`/`</`）；梦屿 `css` 为空；模板输出全部走 Vue 文本插值，无新增 `v-html`；`dreamBannerStyle` 仅写 `--dream-banner-*` 自定义属性并 `JSON.stringify` 转义 url |
+| 隐私 / 第三方请求 | 横幅为随包同源 WebP（不拉 CDN、不引参考主题的外链图片/字体/光标）；梦屿样式段无 `url(http`、无 `@font-face`、无外链；访客换肤仍只写 localStorage，不产生服务端状态 |
+| 供应链 / 版权合规 | 未新增依赖；未复用 halo-theme-dream 的任何代码/图片/字体/表情/光标/Live2D（守卫扫描源码目录）；仅保留 MIT 署名与灵感说明 |
+| 无障碍 / 对比度 | 亮暗 token 对比度由守卫验算 ≥ 4.5:1；装饰性兜底封面链接 `aria-hidden + tabindex="-1"`；无封面文章仍有正常标题链接；动效仅 hover 位移，`data-motion="off"` 与 reduced-motion 兜底 |
+| 资源 / 性能 | 横幅 WebP 143KB（无图壁纸场景单图）；暗色不额外加载图（同一张 WebP），≤1280/≤820 折叠纯 CSS 无 JS；`Sidebar` 多组件仍按原逻辑加载，无新增请求 |
+
+结论：**未见新增安全面**；改动限于声明式主题包与受前缀约束的展示层样式。
+
 ## R188 · v6.5.0（生态页实时化 + 后台生态管理）安全审查
 
 改动面：`myblog/ecosystem.py`（在线口径、隐藏/核验 Setting 元数据、`probe_site` / `delete_site`、后台快照）、`myblog/api/ecosystem.py`（空壳结构）、`myblog/admin/ecosystem.py`（新增 5 个后台路由）、`myblog/templates/admin/ecosystem.html`、`base.html` / `settings.html`、`admin-pages.css`、`vue-frontend/src/views/EcosystemView.vue`、`API.md`、测试。

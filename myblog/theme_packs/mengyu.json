@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "id": "mengyu",
+  "name": "梦屿",
+  "en": "Dream Isle",
+  "version": "1.0.0",
+  "desc": "天蓝清风与白色圆角卡片：全宽动漫横幅卷首、三栏（左名片 / 中文章流 / 右最新）与圆角缩略文章卡。原创实现，不含任何第三方图片、字体或脚本。",
+  "source": "灵感参考：halo-theme-dream（https://github.com/nineya/halo-theme-dream，MIT，© 2021 Nineya）；本主题为独立重写，未复用其代码、图片、字体、光标与 Live2D 素材。",
+  "tags": ["二次元", "清新", "三栏"],
+  "tokens": {
+    "light": {
+      "accent": "#0b76b0",
+      "accent_hover": "#095f8f",
+      "accent_soft": "rgba(80,191,255,.16)",
+      "on_accent": "#ffffff",
+      "bg": "#eef6fd",
+      "surface": "#ffffff",
+      "surface_2": "#f5faff",
+      "surface_3": "#e3f1fb",
+      "text": "#17324a",
+      "text_muted": "#4b6880",
+      "text_faint": "#5a7288",
+      "border": "#d8ecfb",
+      "border_strong": "#bfdcf2",
+      "nav_bg": "#ffffff",
+      "nav_fg": "#23415c",
+      "nav_border": "#d8ecfb",
+      "success": "#15803d",
+      "warning": "#b45309",
+      "danger": "#c73e43",
+      "info": "#0b76b0",
+      "radius_sm": "10px",
+      "radius_md": "16px",
+      "radius_lg": "22px",
+      "radius_pill": "999px",
+      "shadow_sm": "0 2px 8px rgba(25,109,170,.06)",
+      "shadow_md": "0 8px 24px rgba(25,109,170,.10)",
+      "shadow_lg": "0 16px 40px rgba(25,109,170,.16)",
+      "font_sans": "'PingFang SC','HarmonyOS Sans SC','Noto Sans SC','Microsoft YaHei',sans-serif",
+      "font_size_base": "15px",
+      "line_height_base": "1.7"
+    }
+  },
+  "palette": {
+    "ink": "#12324a",
+    "ink_card": "#1b4a6b",
+    "ink_line": "#2f6b95",
+    "ink_fg": "#eaf6ff",
+    "ink_muted": "#9fc5de",
+    "paper": "#eef6fd",
+    "paper_card": "#ffffff",
+    "paper_line": "#d8ecfb",
+    "paper_fg": "#17324a",
+    "paper_muted": "#4b6880",
+    "seal": "#0b76b0",
+    "watermark": "#cfe9ff",
+    "thumb": "#8ccdf2"
+  },
+  "labels": {
+    "eyebrow": "MENGYU",
+    "volume": "梦屿",
+    "volume_en": "DREAM ISLE",
+    "categories_en": "CATEGORIES",
+    "categories_title": "分类",
+    "watermark": "MENGYU",
+    "hero_badge": "DREAM ISLE",
+    "seal": "梦屿",
+    "tags_en": "TAGS",
+    "search_en": "SEARCH",
+    "series_en": "SERIES",
+    "annual_en": "ANNUAL",
+    "stats_en": "STATS"
+  },
+  "layout": {
+    "mode": "dream",
+    "card": "col",
+    "frame": "wide",
+    "sidebar": "show",
+    "hero": "required",
+    "columns": 2,
+    "content_max": 1320,
+    "gap": 20
+  },
+  "background": {
+    "mode": "flat",
+    "texture": "none"
+  },
+  "motion": {
+    "level": "subtle"
+  },
+  "design": {
+    "tone": "pastel",
+    "signature": "宽幅原创动漫横幅 + 天蓝白卡三栏 + 圆角缩略文章流",
+    "type_jump_min": 2.5,
+    "accent_share": 10,
+    "asymmetry": false
+  },
+  "css": ""
+}

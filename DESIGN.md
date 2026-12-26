@@ -117,3 +117,23 @@
 3. 强调色至少落到 4 类**结构**元素上（印章/横线/箭头/卷号这种），不要拿它做装饰——装饰会把 10% 稀释成噪音。
 4. **首屏视觉写进 `global.css`**，`css` 留空（§5）。
 5. 跑 `pytest tests/test_design_north_star_v5110.py tests/test_theme_bundles.py`。
+
+## 8. 梦屿（v7.1.0）：参考与版权边界
+
+`mengyu` 是第二个内置主题包，`layout.mode = "dream"`：
+
+- **灵感来源**：[halo-theme-dream](https://github.com/nineya/halo-theme-dream)（MIT，© 2021 Nineya）的「宽幅动漫横幅 + 天蓝白卡三栏」气质。
+  按 MIT 要求保留署名与许可信息（主题包 `source` 字段与本文件）。
+- **独立重写**：**未复用其任何 CSS/JS 代码、图片、字体（WenCang / AlimamaDaoLiTi）、
+  表情包、`.cur` 鼠标指针、Live2D 模型或 `DREAM` Logo/文字标**。版权法保护表达不保护
+  版式思路，因此只借鉴布局与配色气质，实现全部自己写；守卫 `tests/test_dream_theme_v710.py`
+  会扫描源码目录，发现以上第三方素材即变红。
+- **原创素材**：仅一张横幅 `vue-frontend/src/assets/mengyu-banner.webp`，由站内 AI 生成
+  （蓝天白云/风铃/银发少女剪影，不指向任何既有作品或角色），随构建产物分发；后台已启用
+  壁纸时优先用站主自己的壁纸。
+- **视觉签名**：`宽幅原创动漫横幅 + 天蓝白卡三栏 + 圆角缩略文章流`。主色 `#0b76b0`
+  （亮色）走 token 并过 WCAG 4.5:1；天空蓝 `#50bfff` 只作装饰渐变/光晕，不承载正文。
+- **实现纪律**：样式追加在 `global.css` 的 `v7.1.0 · 梦屿` 段，每条规则带
+  `:root[data-layout="dream"]` 前缀；不新建 CSS 文件、不新增 `@media`（三栏折叠挂既有
+  1280 / 820 块内，用 `html:root[...]` 提升特异性压过文末基础规则）；无封面文章由
+  PostCard 的纯 CSS「梦境封面」（5 套渐变按 slug 哈希稳定取色）兜底，装饰链接不占 Tab 顺序。

@@ -1,6 +1,6 @@
 # llhhy-blog API 文档
 
-> 版本：**v6.5.0**（2026-12-19 同步：生态统计改为实时口径——`GET /api/ecosystem/stats` 只统计近 2 小时有心跳且未被后台隐藏的站点；新增后台「生态管理」页（核验 / 隐藏 / 删除 / 立即清理）；接口路径与接口总数不变，向后兼容）
+> 版本：**v7.1.0**（2026-12-26 同步：新增内置主题包「梦屿」（`layout.mode = "dream"`）与首页三栏布局；接口路径与接口总数不变，向后兼容）
 >
 > 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **177 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
@@ -1846,7 +1846,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
   分页式接口手册（左侧目录、单接口页、搜索、深链）。**页面与仓库文档同源**，不再有
   第二份手写清单；同时比对运行时 `url_map`，自动收录文档尚未写入但已注册的接口。
 - 请求：无
-- 成功：`200 {"available": true, "version": "6.5.0", "doc_version": "6.5.0", "updated_at": "2026-12-19", "guides": [{"id", "title", "html"}], "modules": [{"id", "title", "tag", "overview_html", "count", "endpoints": [{"id", "methods", "path", "title", "auth", "fields", "footer_html", "auto"}]}], "counts": {"endpoints": 192, "documented": 192, "auto_added": 0, "modules": 25, "guides": 5}}`
+- 成功：`200 {"available": true, "version": "7.1.0", "doc_version": "7.1.0", "updated_at": "2026-12-26", "guides": [{"id", "title", "html"}], "modules": [{"id", "title", "tag", "overview_html", "count", "endpoints": [{"id", "methods", "path", "title", "auth", "fields", "footer_html", "auto"}]}], "counts": {"endpoints": 192, "documented": 192, "auto_added": 0, "modules": 25, "guides": 5}}`
   （所有 `html` 均为 markdown 经 bleach 白名单清洗后的结果；`auth.level` 取
   `public` / `login` / `admin` / `super` / `key` / `unknown`）
 - 失败：`200 {"available": false, "reason": "文档文件不可用", "guides": [], "modules": [], "counts": {...}}`

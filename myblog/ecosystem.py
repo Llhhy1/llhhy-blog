@@ -420,8 +420,9 @@ def verify_site(row):
     res = probe_site(getattr(row, "url", "") or "")
     try:
         _record_verify(row.site_key, res)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # 记录失败不能拖垮核验结果本身，但保留一条日志便于排查。
+        logger.warning("[ECOSYSTEM] 记录核验结果失败：%s", str(e)[:120])
     return res
 
 

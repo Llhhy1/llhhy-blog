@@ -25,10 +25,20 @@
 - **响应式不新增 `@media`**（断点棘轮 27 已满）：≤1280 收起左栏（中+右两列）、≤820 收单栏且名片回到顶部；用 `html:root[data-layout="dream"]` 抬高特异性压过文件尾基础规则。
 
 ### 3. 守卫与适配
-- 新增 `tests/test_dream_theme_v710.py`（13 条）：来源声明与 MIT/独立重写、源码目录禁止出现第三方素材名/扩展名、本地原创横幅、亮暗对比度与层级、枚举与后台字段、首页结构/仅复用 `/api/site` 与当前分页（无额外请求/AI）、无封面封面兜底与 Tab 顺序、每条样式带 dream 前缀、无新断点/`!important`、折叠特异性、暗色变量与 `data-motion="off"` 兜底。
+- 新增 `tests/test_dream_theme_v710.py`（14 条，含评审补充）：来源声明与 MIT/独立重写、源码目录禁止出现第三方素材名/扩展名、本地原创横幅、亮暗对比度与层级、枚举与后台字段、首页结构/仅复用 `/api/site` 与当前分页（无额外请求/AI）、无封面封面兜底与 Tab 顺序、每条样式带 dream 前缀、无新断点/`!important`、折叠特异性、暗色变量与 `data-motion="off"` 兜底。
 - 同步适配两条既有守卫：`test_theme_library.py` 内置包列表断言不再假定唯一包排第一；`test_font_subset_v590.py` 允许「梦屿」有意使用无衬线系统栈（仍禁旧字体名，章回仍强制站内宋体）。
 
-**无接口路径增减 / 无新依赖 / 无迁移 / 无表结构变化；前端有改动 → 必须重建**（新增 `assets/mengyu-banner-*.webp`，`HomeView`/`PostCard`/入口 chunk hash 变化）。全量 **1682 passed / 1 skipped / 0 failed**。
+### 4. 合并前独立评审修正（PR #57）
+- **外框留白修复**：原 dream 段把 `.site-frame-inner` 内边距全局清零 → 归档 / 统计 / 文档等普通页的标题、面包屑与内容贴住视口左缘（首页自带 `.dream-shell` 留白不需要全局清零）。改为只对首页生效：`:root[data-layout="dream"]:has(.home-page) .site-frame-inner { padding: 0; }`，普通页恢复默认 22/18/8、docs 恢复 24px；补守卫「非首页保留外框留白不被全局清零」。
+- **清 v6.5.0 遗留的 lint 债务**（三个 PR 的 CI lint 都因它变红）：`ecosystem.py` 的 `try/except: pass` 改记告警日志、`docs_spec.py` 合并嵌套 if → `tools/lint_debt.py` 回基线 256、`ruff check .` 全过。
+- 参考项目补来源链接：`mengyu.json.source`、`DESIGN.md §8` 与本节均带 `https://github.com/nineya/halo-theme-dream`。
+- 变异验证 6/6 全部变红（source 去「未复用」/ 封面去 `tabindex="-1"` / 后台下拉去梦屿 / 留白回退全局清零 / 规则去 dream 前缀 / accent 改浅蓝）。
+
+### 5. 随版依赖更新（dependabot #55 / #56）
+- 后端：`redis>=8.2.1,<9.0.0`（抬高下限；修复 re_auth_callback / BlockingConnectionPool 崩溃、集群 topology 与带反斜杠的 MONITOR 解析）。
+- 前端：highlight.js **11.13.0**、vue **3.5.48**、vue-router **5.7.6**、@vitejs/plugin-vue **6.1.2**、vite **8.4.4**（前端必须重建）。
+
+**无接口路径增减 / 无迁移 / 无表结构变化、`gunicorn_conf.py` 未动；依赖为小步更新（见 §5）；前端有改动 → 必须重建**（新增 `assets/mengyu-banner-*.webp`，`HomeView`/`PostCard`/入口 chunk hash 变化）。守卫 14 条（`tests/test_dream_theme_v710.py`），全量 **1684 passed / 0 failed**。
 
 ## v6.5.0（2026-12-19 · 生态页实时化 + 后台生态管理：核验 / 隐藏 / 删除 / 立即清理）
 

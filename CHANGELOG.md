@@ -29,7 +29,7 @@
 - 新增 14 个中英文词条（`store.js`）；样式追加 `global.css` 的 `v7.2.0 · 读者在场感` 段：全部 token 化、无 hex / `!important` / 新 `@media`，`data-motion="off"` 与 reduced-motion 下静态呈现。
 
 ### 4. 开关与下发
-- 新增 `Setting.reader_alive`（`off | hint | full`，默认 `hint`，出口非法值回落默认）；后台「站点设置 → 阅读体验」新增下拉；`/api/site` 下发 `reader_alive: {mode}`。`off` 时三处入口一律不渲染、不读写本地存储。**无新接口、无迁移、无表结构变化。**
+- 新增 `Setting.reader_alive`（`off | hint | full`，默认 `hint`，出口非法值回落默认）；后台「站点设置」（④ 链接后缀规则与语言卡末尾）新增「读者在场感」下拉（关闭（不认识我）/ 轻提示（默认）/ 全部（预留））；`/api/site` 下发 `reader_alive: {mode}`。`off` 时三处入口一律不渲染、不读写本地存储。**无新接口、无迁移、无表结构变化。**
 
 ### 5. 微动态轻撤（`/square` → 博客圈）
 - `SquareView.vue` 重写：删除发布框、「我的动态」、微动态卡、点赞/评论及 `.sq-moment*` 样式与请求；只保留友链 RSS 聚合（刷新按钮）与指向 `/social` 的关注入口。

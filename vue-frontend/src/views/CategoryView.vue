@@ -9,6 +9,7 @@
         <span class="zh-page-seal">{{ items.length }} 篇</span>
       </div>
       <h1 v-else class="page-title">分类：{{ name }}</h1>
+      <ResumeBar />
       <!-- v5.6.0 P1：四态统一。原来只有「空」一种，请求失败会把分类名
            冒充空列表，用户看不出是没文章还是加载挂了。 -->
       <AsyncState
@@ -32,6 +33,7 @@ import { chapterOn, chapterLabels } from "../lib/chapter.js";
 import AsyncState from "../components/AsyncState.vue";
 import PostCard from "../components/PostCard.vue";
 import Sidebar from "../components/Sidebar.vue";
+import ResumeBar from "../components/ResumeBar.vue";
 
 const route = useRoute();
 const router = useRouter();

@@ -67,6 +67,8 @@
             <span class="dream-feed-count">共 {{ total }} 篇</span>
           </div>
 
+          <ResumeBar />
+
           <template v-if="loading">
             <div v-for="n in 3" :key="'dream-skel-' + n" class="skel-card dream-skel">
               <div class="skel-line skel-title"></div>
@@ -154,6 +156,7 @@
           <span class="zh-chapter-en">{{ zhLabels.volume_en || 'CHAPTERS' }} / 共 {{ total }} 篇</span>
         </div>
         <h1 v-else class="page-title">✨ 最新文章</h1>
+        <ResumeBar />
         <!-- v3.17.0 骨架屏：首屏加载中显示占位，避免「还没有文章」闪现 -->
         <template v-if="loading">
           <div v-for="n in 3" :key="n" class="skel-card">
@@ -215,6 +218,7 @@ import { apiGet } from "../lib/api.js";
 import { state } from "../store.js";
 import PostCard from "../components/PostCard.vue";
 import Sidebar from "../components/Sidebar.vue";
+import ResumeBar from "../components/ResumeBar.vue";
 import { copyText } from "../lib/clipboard.js";
 import { toastOk, toastErr } from "../lib/toast.js";
 import { toSocialItem } from "../lib/social.js";

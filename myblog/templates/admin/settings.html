@@ -303,6 +303,17 @@
             <p class="field-hint">超管在单篇开启打赏但未单独指定二维码时使用此默认图；留空则要求每篇单独上传。</p>
           </div>
         </div>
+
+        {# v7.2.0 读者在场感：停留提示 / 继续阅读 / 读完回执。默认轻提示；发现打扰可一键关闭 #}
+        <div class="field">
+          <label class="field-label" for="reader_alive">读者在场感</label>
+          <select id="reader_alive" name="reader_alive">
+            <option value="off" {{ 'selected' if settings.reader_alive == 'off' }}>关闭（不认识我）</option>
+            <option value="hint" {{ 'selected' if (settings.reader_alive or 'hint') == 'hint' }}>轻提示（默认：卡片停留提示 + 继续阅读 + 读完回执）</option>
+            <option value="full" {{ 'selected' if settings.reader_alive == 'full' }}>全部（预留：后续统计与系列进度）</option>
+          </select>
+          <p class="field-hint">所有停留判断只在读者浏览器本地进行，不上报服务器；读者可随时「不再提示」。</p>
+        </div>
       </div>
     </div>
 

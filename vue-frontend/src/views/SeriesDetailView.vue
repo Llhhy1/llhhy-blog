@@ -39,6 +39,7 @@
             <span class="chapter-meta">{{ (p.created_at || "").slice(0, 10) }}</span>
           </li>
         </ol>
+        <ResumeBar />
         <PostCard v-for="p in series.posts" :key="p.slug" :post="p" />
         <p v-if="!series.posts.length" class="empty">该系列还没有文章。</p>
       </template>
@@ -54,6 +55,7 @@ import { apiGet } from "../lib/api.js";
 import { chapterOn, chapterLabels } from "../lib/chapter.js";
 import PostCard from "../components/PostCard.vue";
 import Sidebar from "../components/Sidebar.vue";
+import ResumeBar from "../components/ResumeBar.vue";
 
 const route = useRoute();
 const router = useRouter();

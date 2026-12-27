@@ -9,6 +9,41 @@
 > v4.7.0 ~ v4.8.3 → `docs/archive/CHANGELOG_v4.7.0-v4.8.3.md`（v5.14.0 因体积守卫触发，搬走最老十三个版本段）。
 > 本文件从 **v4.8.4** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.2.0（2026-12-27 · 读者在场感：停留提示 / 继续阅读 / 读完回执 + 微动态轻撤）
+
+来源：站主希望站点不再「冷冰冰」，能主动回应读者（如停留久了给提示）。定调为**原位、轻量、可忽略**——不弹层、不抢焦点、不上报隐私；先做纯本地的第一层三件套（带 Setting 开关，可整体回退），设计文档见 `docs/reader-alive-design.md`。同期站主确认线上微动态从未被使用（`/api/moments` total=0），按「轻撤微动态、保留博客圈」处理。
+
+### 1. 停留提示（卡片原位）
+- `PostCard.vue` 新增 `.ra-dwell`：文章无封面时也保持原有卡片高度，出现时只是右下角一行「点开读全文 · 约 N 分钟」+ 关闭 `×` 与轻描边，**不弹层**。
+- 触发条件全在本地、零请求：页面可见 + 窗口聚焦 + 30s 内有交互；卡片 ≥60% 在视口内**持续 20s**（列表开始观察后 8s 宽限）；同一时刻**全站只提示一张卡**（8s 自动收起并暂停其它卡计时）；每会话全站最多 2 次；关闭后该篇**永久不再提示**。
+- 可访问性：提示容器 `role="status"` / `aria-live="polite"`；关闭为原生 `<button>`（不占 Tab 顺序之外的新焦点）；不自动移动焦点。
+
+### 2. 继续阅读（本地进度）
+- `lib/reader-alive.js`：localStorage 存最多 **20 篇 / 30 天**的进度与标题（只增不减：回顶部重读不会把进度抹回 0；隐私模式/存储失败降级内存）。
+- 新增 `components/ResumeBar.vue`，接入首页（梦屿 + 经典/章回两分支）、分类、标签、系列详情：有未读完记录时在列表顶部显示一行「继续读《…》· 已读 42%」，点击带 `?resume=1` 进入文章。
+- 文章页新增「上次读到 42% · 继续」胶囊；只有点击胶囊或 URL 带 `?resume=1` 才恢复滚动（先 `router.replace` 清参数再滚，避开路由 `scrollBehavior` 把页面拉回顶部）；不自动跳转、不打断当前阅读。
+
+### 3. 读完回执（文末内联）
+- 进度 ≥ 95% 且本文页内停留 ≥ `max(30s, min(预计阅读时长 × 30%, 180s))` 时，在文末分享栏之前内联出现 `.ra-finish`「读完啦 · 全文约 N 分钟」；每会话每篇 1 次。
+- 只引导到**已有**点赞按钮（`LikeButton`）与评论区（`#comments`），不复制第二个点赞组件、不打开弹层；预计时长按 30% 算对超长文过久，故设 3 分钟封顶（`FINISH_MAX_MIN_MS`）。
+- 新增 14 个中英文词条（`store.js`）；样式追加 `global.css` 的 `v7.2.0 · 读者在场感` 段：全部 token 化、无 hex / `!important` / 新 `@media`，`data-motion="off"` 与 reduced-motion 下静态呈现。
+
+### 4. 开关与下发
+- 新增 `Setting.reader_alive`（`off | hint | full`，默认 `hint`，出口非法值回落默认）；后台「站点设置 → 阅读体验」新增下拉；`/api/site` 下发 `reader_alive: {mode}`。`off` 时三处入口一律不渲染、不读写本地存储。**无新接口、无迁移、无表结构变化。**
+
+### 5. 微动态轻撤（`/square` → 博客圈）
+- `SquareView.vue` 重写：删除发布框、「我的动态」、微动态卡、点赞/评论及 `.sq-moment*` 样式与请求；只保留友链 RSS 聚合（刷新按钮）与指向 `/social` 的关注入口。
+- 导航/面包屑/词条把「广场」改为「博客圈」（`t('circle')`，删死键 `square`）；后台 `admin/base.html` 移除「💭 微动态」菜单。
+- **兼容保留**：`myblog/admin/moments.py`、`/api/moments`、`/api/moment*`、`Moment` 表、`/api/mobile/moments*` 均未删除，旧链接与管理接口仍可用。
+
+### 6. 守卫与验证
+- 新增 `tests/test_reader_alive_v720.py`（13 条）：阈值与开关默认、零网络上报、只增不减进度、无重复像、`aria-live`/原生按钮、样式纪律、`off` 零渲染等；6 处变异验证全部变红。
+- 新增 `tests/test_square_retire_v720.py`（4 条）：`/square` 不再请求 `moment` 接口、导航用 `circle`、后端接口保留、后台无微动态菜单；4 处变异验证全部变红。
+- 真实数据（线上 `/api/posts`、`/api/site`）CDP 验收：停留提示宽限/出现/关闭/频控、继续阅读条、文章页胶囊与 `?resume=1` 恢复、读完回执、评论区跳转 12/12；`off` 模式零渲染与 390px 不溢出 4/4。
+- 全量 **1700 passed / 1 skipped / 0 failed**；`lint_debt` 基线 256 无新增；`npm run build` 通过。
+
+**无接口路径增减 / 无迁移 / 无表结构变化、`gunicorn_conf.py` 未动；前端有改动 → 必须重建**（新增 `ResumeBar` chunk，`PostCard`/`PostView`/`SquareView`/入口 chunk hash 变化）。
+
 ## v7.1.0（2026-12-26 · 新主题「梦屿」：宽幅原创动漫卷首 + 天蓝白卡三栏）
 
 来源：站主希望参考 [`halo-theme-dream`](https://github.com/nineya/halo-theme-dream)（MIT，© 2021 Nineya）做一版二次元清新主题。先核版权：只借鉴「宽幅横幅 + 天蓝白卡三栏」的气质与版式思路，**代码与素材全部独立重写**，未复用其 CSS/JS、图片、字体（WenCang / AlimamaDaoLiTi）、表情、`.cur` 光标、Live2D 模型或 DREAM Logo；来源与独立重写声明写入 `mengyu.json.source` 与 `DESIGN.md §8`。

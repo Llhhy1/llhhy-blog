@@ -1005,6 +1005,20 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R190 · v7.2.0（读者在场感 + 微动态轻撤）安全审查
+
+改动面：新增前端 `vue-frontend/src/lib/reader-alive.js`、`components/ResumeBar.vue`；修改 `components/PostCard.vue`、`views/PostView.vue`、`views/HomeView.vue`、`CategoryView.vue`、`TagView.vue`、`SeriesDetailView.vue`、`SquareView.vue`、`App.vue`、`store.js`、`styles/global.css`；后端 `myblog/api/site.py`（下发 `reader_alive`）、`myblog/admin/settings.py`（白名单与校验）、`templates/admin/settings.html`（新增下拉）、`templates/admin/base.html`（移除微动态菜单）；新增 `docs/reader-alive-design.md` 与两份守卫测试。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 无新增路由与写接口；`reader_alive` 走既有超管后台设置保存（全局 CSRF）；`/api/site` 仅公开下发三选一枚举值 `off|hint|full`，非法值在出口回落 `hint`，不泄露其它设置 |
+| 存储型 XSS | 提示文案与「继续读《…》」标题全部走 Vue 文本插值，无新增 `v-html` / `innerHTML`；localStorage 中的标题只用于渲染文本，不拼 HTML；`PostCard` 关闭按钮为原生 `<button>`，无内联事件 |
+| 隐私 / 数据最小化 | 停留、滚动进度、读完判定**全部在浏览器本地**（内存 + localStorage），**零网络上报**、不写服务端新字段、不采集指纹/IP；`off` 模式不渲染入口也不读写本地存储 |
+| 客户端健壮性 | 单全局 tick + 单 `IntersectionObserver`，无卡片时停表；每会话提示上限 2 次、单卡互斥；`localStorage` 读写全部 try/catch，隐私模式/配额满降级内存；回调异常不拖垮调度 |
+| 无障碍 / 动效 | 停留提示 `role="status"` + `aria-live="polite"`，不抢焦点、不自动跳转；回执指向已有 `LikeButton` 与 `#comments`；动效仅 `opacity/transform`，`data-motion="off"` 与 reduced-motion 静态呈现；不造成 CLS |
+| 微动态轻撤 | 只删前端 UI、词条与后台菜单入口；`admin/moments.py`、`/api/moments`、`/api/moment*`、`Moment` 表、`/api/mobile/moments*` 全部保留兼容，未新增攻击面；`/square` 不再调用任何 `moment` 写接口，减少可被滥用的调用面 |
+| 依赖 / 构建 | 无新依赖、无迁移、无表结构变化；前端需重建（新 chunk hash） |
+
 ## R189 · v7.1.0（新主题「梦屿」：宽幅原创动漫卷首 + 天蓝白卡三栏）安全审查
 
 改动面：新增 `myblog/theme_packs/mengyu.json`（纯声明式主题包）、修改 `myblog/theme_bundles.py`（`LAYOUT_MODES` 加 `dream`）、`myblog/templates/admin/theme_center.html`（布局下拉选项）、前端 `views/HomeView.vue` + `components/PostCard.vue` + `styles/global.css`、新增静态资源 `vue-frontend/src/assets/mengyu-banner.webp`、`DESIGN.md §8`、新增守卫测试。

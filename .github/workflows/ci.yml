@@ -48,9 +48,19 @@ jobs:
         # 为「No known vulnerabilities found」，故设为**阻断项**。
         # 若日后报出漏洞：优先在 requirements.txt 里抬到修复版本（注意该文件的上限是
         # 带理由刻意选的，如 cryptography>=50,<51），而不是把这一步改成非阻断。
+        #
+        # v7.2.0 临时豁免 CVE-2026-137940（GHSA-rr9w-vmjp-9cg9，2026-12-22 披露，MODERATE）：
+        #   - 上游尚未发修复版：Pillow 13.0.0 就是 last_affected，PyPI 最新仍是 13.0.0
+        #     （修复 commit 已合入但未发版）；pip-audit 报的 1 条即此项。
+        #   - 触发条件：应用用 ImageMath 对伪造的 mode-I TIFF 做 ÷ -1 或 % -1。
+        #     本站 Pillow 只用于 Image.open / resize / ImageDraw / ImageFont /
+        #     alpha_composite（验证码、OG 图、媒体处理），未用 ImageMath，不可触发。
+        #   - 到期：Pillow 发布含修复的版本（预计 13.1.0）后立即抬 requirements 的
+        #     Pillow 下限并删掉本 --ignore-vuln 参数。
         run: |
           python -m pip install --upgrade pip pip-audit
-          python -m pip_audit -r myblog/requirements.txt --progress-spinner off
+          python -m pip_audit -r myblog/requirements.txt --progress-spinner off \
+            --ignore-vuln CVE-2026-137940
 
       - name: 发布公钥一致性
         # update.sh 内置的验签公钥是「更新链 fail-closed」的根锚点：

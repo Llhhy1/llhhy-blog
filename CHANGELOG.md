@@ -41,6 +41,7 @@
 - 新增 `tests/test_square_retire_v720.py`（4 条）：`/square` 不再请求 `moment` 接口、导航用 `circle`、后端接口保留、后台无微动态菜单；4 处变异验证全部变红。
 - 真实数据（线上 `/api/posts`、`/api/site`）CDP 验收：停留提示宽限/出现/关闭/频控、继续阅读条、文章页胶囊与 `?resume=1` 恢复、读完回执、评论区跳转 12/12；`off` 模式零渲染与 390px 不溢出 4/4。
 - 全量 **1700 passed / 1 skipped / 0 failed**；`lint_debt` 基线 256 无新增；`npm run build` 通过。
+- **CI 依赖扫描临时豁免**：Pillow 13.0.0 命中新披露的 `CVE-2026-137940`（GHSA-rr9w-vmjp-9cg9，仅 `ImageMath` 对伪造 mode-I TIFF 做 ÷/-1 或 %/-1 触发；本站只用 open/resize/ImageDraw/ImageFont，未用 `ImageMath`）。上游 `13.0.0` 即 `last_affected`、PyPI 尚无修复版，故 `.github/workflows/ci.yml` 的 `pip-audit` 暂加 `--ignore-vuln CVE-2026-137940`（注释写明原因与到期条件）；待 Pillow 发修复版后抬 `requirements.txt` 下限并移除该参数。
 
 **无接口路径增减 / 无迁移 / 无表结构变化、`gunicorn_conf.py` 未动；前端有改动 → 必须重建**（新增 `ResumeBar` chunk，`PostCard`/`PostView`/`SquareView`/入口 chunk hash 变化）。
 

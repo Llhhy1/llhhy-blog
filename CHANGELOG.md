@@ -43,7 +43,16 @@
 - 全量 **1700 passed / 1 skipped / 0 failed**；`lint_debt` 基线 256 无新增；`npm run build` 通过。
 - **CI 依赖扫描临时豁免**：Pillow 13.0.0 命中新披露的 `CVE-2026-137940`（GHSA-rr9w-vmjp-9cg9，仅 `ImageMath` 对伪造 mode-I TIFF 做 ÷/-1 或 %/-1 触发；本站只用 open/resize/ImageDraw/ImageFont，未用 `ImageMath`）。上游 `13.0.0` 即 `last_affected`、PyPI 尚无修复版，故 `.github/workflows/ci.yml` 的 `pip-audit` 暂加 `--ignore-vuln CVE-2026-137940`（注释写明原因与到期条件）；待 Pillow 发修复版后抬 `requirements.txt` 下限并移除该参数。
 
-**无接口路径增减 / 无迁移 / 无表结构变化、`gunicorn_conf.py` 未动；前端有改动 → 必须重建**（新增 `ResumeBar` chunk，`PostCard`/`PostView`/`SquareView`/入口 chunk hash 变化）。
+### 7. 合并前独立评审修正（PR #58）
+- **修复「降级内存」不生效**：`reader-alive.js` 的 `_readJSON` 在 storage 读不到值（隐私模式 / 配额满时 `setItem` 抛错，`_writeJSON` 只写进了 `_mem`）时直接返回 fallback，从不回落 `_mem[key]` → 同一页里刚记的进度 / 会话频控立刻丢失。改为先读 storage、读不到回落 `_mem`；守卫补断言钉住这一行。
+- `admin/base.html` 移除微动态菜单时「系列管理」那行多缩进 2 空格（纯格式），已对齐。
+- 复核：真实构建产物 + 真实 `/api/site` 数据无头验收 20 项（ResumeBar 显示与跳转清参恢复位置、停留提示出现/互斥/关闭写 `never`、滚动写进度、胶囊「继续」滚动、读完回执内联与评论区跳转、`off` 模式不渲染不写存储、390 不溢出、`/square` 只留博客圈）；变异 8 项关键回退全部被守卫捕获（另 1 项「仅恢复 import 不调用」无行为变化）。
+
+### 8. 随版依赖更新（dependabot #59 / #60 / #61）
+- 后端：`markdown` 3.11.4 → **3.11.5**（smarty 引号修复等）、`pypinyin >=0.56.0,<1.0`（0.56.0 修复盲文韵母拆分等）。
+- 前端：`dompurify` **3.5.2**（修复 SAFE_FOR_TEMPLATES / FORCE_BODY 绕过）、`vue-router` **5.7.7**、`vite` **8.4.6**（前端必须重建）。
+
+**无接口路径增减 / 无迁移 / 无表结构变化、`gunicorn_conf.py` 未动；依赖为小步更新（见 §8）；前端有改动 → 必须重建**（新增 `ResumeBar` chunk，`PostCard`/`PostView`/`SquareView`/入口 chunk hash 变化）。守卫 17 条（`test_reader_alive_v720.py` 13 + `test_square_retire_v720.py` 4），全量 **1701 passed / 0 failed**。
 
 ## v7.1.0（2026-12-26 · 新主题「梦屿」：宽幅原创动漫卷首 + 天蓝白卡三栏）
 

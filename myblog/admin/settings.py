@@ -97,6 +97,8 @@ def settings():
                   "theme_mode", "theme_radius", "theme_font", "nav_style", "custom_css",
                   # v3.0.0 功能2：垃圾评论关键词（逗号分隔）；功能11：前台默认语言
                   "comment_spam_keywords", "site_lang", "reward_qr_default",
+                  # v7.2.0 读者在场感总开关（off | hint | full）
+                  "reader_alive",
                   # v4.7.0 开站时间（后台可配；留空则前台回退到最早可见文章的时间）
                   "site_since",
                   # v3.5.2 链接后缀全局模板
@@ -153,6 +155,13 @@ def settings():
                     continue
                 else:
                     val = raw
+            elif f == "reader_alive":
+                # v7.2.0 读者在场感：只认三档，脏值保留原值而不是写进库（出口还会再兜一次）
+                raw = (request.form.get(f, "") or "").strip().lower()
+                if raw not in ("off", "hint", "full"):
+                    flash("读者在场感模式无效，已保留原值。", "error")
+                    continue
+                val = raw
             elif f == "accent_color":
                 # v5.3.3 审计 P2-2：旧实现原样存表单值，而它会被拼进 SSR 的
                 # `:root { --accent: {{ settings.accent_color }} }`，

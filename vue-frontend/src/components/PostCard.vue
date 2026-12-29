@@ -1,5 +1,5 @@
 <template>
-  <article class="post-card">
+  <article ref="cardEl" class="post-card" :class="{ 'is-ra-dwell': showHint }">
     <router-link v-if="post.cover" :to="`/post/${post.slug}`" class="cover-wrap">
       <img :src="post.cover" :alt="post.title" loading="lazy" />
     </router-link>
@@ -22,12 +22,19 @@
     </p>
     <p v-if="post.summary" class="post-summary">{{ post.summary }}</p>
     <router-link class="read-more" :to="`/post/${post.slug}`">阅读全文 →</router-link>
+    <!-- v7.2.0 读者在场感 · 停留提示：卡片原位一行字，不弹层、不抢焦点、不改卡片高度。
+         role=status + aria-live=polite 只在出现时轻轻播报一次；关闭是原生 button。 -->
+    <div v-if="showHint" class="ra-dwell" role="status" aria-live="polite">
+      <router-link class="ra-dwell-text" :to="`/post/${post.slug}`" @click="hideHint">{{ dwellText }}</router-link>
+      <button type="button" class="ra-dwell-close" :aria-label="t('ra_dwell_never')" @click.stop="neverHint">×</button>
+    </div>
   </article>
 </template>
 
 <script setup>
-import { computed } from "vue";
-import { state } from "../store.js";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { state, t } from "../store.js";
+import { observeDwellCard, dismissDwell, readerAliveMode } from "../lib/reader-alive.js";
 
 const props = defineProps({ post: Object });
 // v7.1.0 梦屿布局判定：与 HomeView 同源（state.site.theme_bundle），无包时回落 false。
@@ -50,4 +57,43 @@ const dreamGlyph = computed(() => {
   const t = String(c || p.title || "梦").trim();
   return t ? t.charAt(0) : "梦";
 });
+
+// ---------- v7.2.0 读者在场感 · 停留提示（本地判断，零请求） ----------
+const cardEl = ref(null);
+let stopDwell = null;
+const showHint = ref(false);
+const aliveOn = computed(() => readerAliveMode() !== "off");
+const dwellText = computed(() => {
+  const mins = Number(props.post && props.post.reading_minutes) || 0;
+  return mins > 0 ? t("ra_dwell_cta_min", { n: mins }) : t("ra_dwell_cta");
+});
+
+function hideHint() {
+  showHint.value = false;
+}
+
+function neverHint() {
+  dismissDwell(props.post && props.post.slug);
+  hideHint();
+}
+
+function registerDwell() {
+  if (!cardEl.value || stopDwell) return;
+  stopDwell = observeDwellCard(cardEl.value, {
+    slug: props.post && props.post.slug,
+    minutes: (props.post && props.post.reading_minutes) || 0,
+    onShow: () => { showHint.value = true; },
+    onHide: hideHint,
+  });
+}
+
+function unregisterDwell() {
+  if (stopDwell) { stopDwell(); stopDwell = null; }
+  hideHint();
+}
+
+onMounted(() => { if (aliveOn.value) registerDwell(); });
+onBeforeUnmount(unregisterDwell);
+// 站点设置异步到达后开关可能从默认 hint 变成 off（或反过来）：跟着登记 / 注销
+watch(aliveOn, (on) => { if (on) registerDwell(); else unregisterDwell(); });
 </script>

@@ -73,6 +73,24 @@ def _valid_since(v):
     return s
 
 
+# ---------- v7.2.0 读者在场感（Reader Alive）开关 ----------
+_RA_MODES = ("off", "hint", "full")
+
+
+def _reader_alive(s=None):
+    """读者在场感模式：off / hint / full，默认 hint；非法值一律回落 hint。
+
+    为什么在出口再兜一次：后台写入时已校验，但备份还原 / 手改库都可能塞进脏值；
+    前端只认这三个字符串，把非法值原样下发会让 components 进入半开状态。
+    """
+    s = s or _settings_map()
+    raw = s.get("reader_alive", "")
+    mode = raw.strip().lower() if isinstance(raw, str) else ""
+    if mode not in _RA_MODES:
+        mode = "hint"
+    return {"mode": mode}
+
+
 def _site_since(s):
     """开站日期（`YYYY-MM-DD`）。优先后台配置 `site_since`，否则取最早一篇
     可见文章的发布时间；都没有则返回空串（前台据此不显示该项）。
@@ -124,6 +142,8 @@ def site():
         "custom_css": s.get("custom_css", ""),
         "reward_qr_default": s.get("reward_qr_default", ""),
         "site_lang": s.get("site_lang", "zh"),
+        # v7.2.0 读者在场感（停留提示 / 继续阅读 / 读完回执）总开关
+        "reader_alive": _reader_alive(s),
         # v4.0.0：前台自定义外链入口（后台可配；地址非法则 enabled=false）
         "entry": _public_entry(),
         # v4.1.0：同一批入口的**列表**形态（前台「工具箱」下拉用；已过滤非法地址）

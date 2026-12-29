@@ -9,6 +9,7 @@
         <span class="zh-page-seal">{{ items.length }} 篇</span>
       </div>
       <h1 v-else class="page-title">标签：{{ name }}</h1>
+      <ResumeBar />
       <p v-if="!items.length" class="empty">该标签下还没有文章。</p>
       <PostCard v-for="p in items" :key="p.slug" :post="p" />
     </div>
@@ -24,6 +25,7 @@ import { state } from "../store.js";
 import { chapterOn, chapterLabels } from "../lib/chapter.js";
 import PostCard from "../components/PostCard.vue";
 import Sidebar from "../components/Sidebar.vue";
+import ResumeBar from "../components/ResumeBar.vue";
 
 const route = useRoute();
 const router = useRouter();

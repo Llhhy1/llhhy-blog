@@ -21,6 +21,11 @@
           <span> · {{ post.views }} 阅读</span>
           <span v-if="post.word_count"> · 📖 {{ post.word_count }} 字 / {{ post.reading_minutes }} 分钟</span>
         </p>
+        <!-- v7.2.0 读者在场感 · 继续阅读：本地有该篇进度时才出现；点击才滚动，绝不自动跳 -->
+        <div v-if="resumeRatio !== null" class="ra-resume ra-resume-inline">
+          <span class="ra-resume-text">{{ t("ra_resume_last", { p: resumePct }) }}</span>
+          <button type="button" class="ra-resume-go" @click="restoreResume('smooth')">{{ t("ra_resume_continue") }}</button>
+        </div>
         <!-- v3.21.0 内容多语言：译文切换器（同组各语言独立 URL，slug 互链；hreflang 防重复内容） -->
         <nav v-if="langOptions.length > 1" class="lang-switcher" aria-label="语言版本">
           <span class="lang-switcher-label">🌐 语言：</span>
@@ -85,6 +90,22 @@
           <p v-else class="reward-hint">作者暂未上传收款二维码</p>
         </div>
 
+        <!-- v7.2.0 读者在场感 · 读完回执：读完才在文末内联出现；只引导下方已有的
+             点赞按钮与评论区，不复制第二个点赞按钮、不是浮层、不自动弹。 -->
+        <div v-if="showFinish" class="ra-finish" role="status" aria-live="polite">
+          <div class="ra-finish-main">
+            <p class="ra-finish-title">{{ finishTitle }}</p>
+            <p class="ra-finish-tip">{{ finishTip }}</p>
+          </div>
+          <div class="ra-finish-actions">
+            <span v-if="state.reader && state.reader.points > 0" class="ra-finish-points">
+              {{ t("ra_finish_points", { n: state.reader.points }) }}
+            </span>
+            <button type="button" class="ra-finish-go" @click="goComments">{{ t("ra_finish_go") }}</button>
+            <button type="button" class="ra-finish-close" :aria-label="t('ra_finish_close')" @click="dismissFinish">×</button>
+          </div>
+        </div>
+
         <div class="share-row">
           <SharePanel :title="post.title" :slug="post.slug" />
         </div>
@@ -114,10 +135,14 @@
 
 <script setup>
 import { onMounted, onBeforeUnmount, ref, watch, nextTick, computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { apiGet, apiPost } from "../lib/api.js";
 import { copyText } from "../lib/clipboard.js";
-import { state, setContentLang } from "../store.js";
+import { state, setContentLang, t } from "../store.js";
+import {
+  RA_CONFIG, recordProgress, flushProgress, getProgress,
+  canShowFinish, markFinishShown, readerAliveMode,
+} from "../lib/reader-alive.js";
 import { chapterOn, chapterLabels } from "../lib/chapter.js";
 import hljs from "highlight.js/lib/core";
 import "highlight.js/styles/github-dark.css";
@@ -145,6 +170,7 @@ import CommentForm from "../components/CommentForm.vue";
 import SharePanel from "../components/SharePanel.vue";
 
 const route = useRoute();
+const router = useRouter();
 const post = ref(null);
 // v3.17.0：A 内容 AI 摘要（后端 Setting 存储，公开只读获取）
 const aiSummary = ref("");
@@ -227,6 +253,7 @@ async function load() {
   notFound.value = false;
   post.value = null;
   tocItems.value = [];
+  _resetPresence();
   try {
     const url = `/api/post/${encodeURIComponent(slug)}` + (ql ? `?lang=${encodeURIComponent(ql)}` : "");
     const data = await apiGet(url);
@@ -250,6 +277,8 @@ async function load() {
     apiPost("/api/stats/read", { slug }).catch(() => {});
     // v4.5.0：开始计时，离开/切后台时补报停留时长
     _startReadTimer(slug);
+    // v7.2.0 读者在场感：读本地进度（不自动滚动，除非 ?resume=1）
+    _enterPresence();
     // 「看了又看」协同过滤推荐（v3.0.0 功能8）
     apiGet(`/api/post/${encodeURIComponent(slug)}/also-viewed`)
       .then((r) => { related.value = r.items || []; }).catch(() => {});
@@ -366,6 +395,148 @@ function _reportReadDuration() {
   apiPost("/api/stats/read", payload).catch(() => {});
 }
 
+// ---------- v7.2.0 读者在场感（继续阅读 + 读完回执） ----------
+// 与停留提示同一原则：只读本地、不新增请求；读完回执只引导文末已有的
+// LikeButton / CommentForm，不复制按钮、不弹层。
+const resumeRatio = ref(null);       // null = 不显示「上次读到」胶囊
+const showFinish = ref(false);
+let _postEnterAt = 0;
+let _progressRaf = 0;
+let _progressMax = 0;   // 本次访问读到过的最远进度：回顶重读不抹掉「读到一半」
+
+const aliveOn = computed(() => readerAliveMode() !== "off");
+const resumePct = computed(() => Math.round((Number(resumeRatio.value) || 0) * 100));
+const finishTitle = computed(() => {
+  const m = Number(post.value && post.value.reading_minutes) || 0;
+  return m > 0 ? t("ra_finish_title_min", { n: m }) : t("ra_finish_title");
+});
+const finishTip = computed(() => {
+  const slug = post.value && post.value.slug;
+  let liked = false;
+  try { liked = !!slug && localStorage.getItem("liked." + slug) === "1"; } catch (e) { /* 隐私模式 */ }
+  return liked ? t("ra_finish_tip_liked") : t("ra_finish_tip");
+});
+
+function _resetPresence() {
+  showFinish.value = false;
+  resumeRatio.value = null;
+  _postEnterAt = 0;
+  _progressMax = 0;
+  if (_progressRaf) {
+    window.cancelAnimationFrame(_progressRaf);
+    _progressRaf = 0;
+  }
+}
+
+function _readRatio() {
+  const h = document.documentElement;
+  const max = Math.max(0, (h.scrollHeight || document.body.scrollHeight) - h.clientHeight);
+  if (max <= 0) return 0;
+  const y = window.scrollY || h.scrollTop || 0;
+  return Math.max(0, Math.min(1, y / max));
+}
+
+function _prefersReducedMotion() {
+  try {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (e) {
+    return false;
+  }
+}
+
+// 仅由用户点击「继续」或 URL 带 ?resume=1 调用；绝不每次进文章都自动跳
+function restoreResume(behavior) {
+  const ratio = Number(resumeRatio.value) || 0;
+  if (ratio <= 0) return;
+  const h = document.documentElement;
+  const max = Math.max(0, (h.scrollHeight || document.body.scrollHeight) - h.clientHeight);
+  const top = Math.round(ratio * max);
+  window.scrollTo({
+    top,
+    behavior: behavior === "smooth" && !_prefersReducedMotion() ? "smooth" : "auto",
+  });
+  resumeRatio.value = null;
+}
+
+function goComments() {
+  const el = document.getElementById("comments");
+  if (!el) return;
+  el.scrollIntoView({ behavior: _prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+}
+
+function dismissFinish() {
+  showFinish.value = false;
+}
+
+function onPostScroll() {
+  if (_progressRaf) return;
+  _progressRaf = window.requestAnimationFrame(() => {
+    _progressRaf = 0;
+    const p = post.value;
+    if (!p || !p.slug || !aliveOn.value) return;
+    const ratio = _readRatio();
+    if (ratio > _progressMax) _progressMax = ratio;
+    recordProgress(p.slug, _progressMax, p.title || "");
+    // 读完回执：进度 ≥ 95% 且停留 ≥ max(30s, min(预计时长 × 30%, 3 分钟))，每会话每篇一次
+    if (!showFinish.value && _progressMax >= RA_CONFIG.FINISH_RATIO) {
+      const mins = Number(p.reading_minutes) || 0;
+      const need = Math.max(
+        RA_CONFIG.FINISH_MIN_MS,
+        Math.min(mins * 60000 * RA_CONFIG.FINISH_MIN_RATIO_OF_EST, RA_CONFIG.FINISH_MAX_MIN_MS)
+      );
+      if (Date.now() - _postEnterAt >= need && canShowFinish(p.slug)) {
+        markFinishShown(p.slug);
+        showFinish.value = true;
+      }
+    }
+  });
+}
+
+function flushPostProgress() {
+  const p = post.value;
+  if (p && p.slug && aliveOn.value) {
+    flushProgress(p.slug, _progressMax, p.title || "");
+  }
+}
+
+async function _enterPresence() {
+  const p = post.value;
+  _postEnterAt = Date.now();
+  showFinish.value = false;
+  resumeRatio.value = null;
+  if (!p || !p.slug || !aliveOn.value) return;
+  const saved = getProgress(p.slug);
+  if (!saved) return;
+  _progressMax = saved.ratio;
+  if (route.query.resume === "1") {
+    await nextTick();
+    const q = Object.assign({}, route.query);
+    delete q.resume;
+    // 必须先清参数再滚动：router.replace 的 scrollBehavior 固定回顶部（router.js），
+    // 先在原地 scroll 会被它立刻拉回 0。等 replace 落定后再恢复位置。
+    try {
+      await router.replace({ path: route.path, query: q });
+    } catch (e) { /* 重复导航会 reject，忽略即可 */ }
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      resumeRatio.value = saved.ratio;
+      restoreResume("auto");
+    }));
+  } else {
+    resumeRatio.value = saved.ratio;
+  }
+}
+
+function _onPresenceVisibility() {
+  if (document.visibilityState === "hidden") flushPostProgress();
+}
+
+watch(aliveOn, (on) => {
+  if (!on) {
+    showFinish.value = false;
+    resumeRatio.value = null;
+  }
+});
+
 function _onVisibility() {
   if (document.visibilityState === "hidden") {
     _reportReadDuration();
@@ -379,16 +550,25 @@ onMounted(() => {
   load();
   document.addEventListener("keydown", lbKey);
   document.addEventListener("visibilitychange", _onVisibility);
+  document.addEventListener("visibilitychange", _onPresenceVisibility);
   window.addEventListener("pagehide", _reportReadDuration);
+  window.addEventListener("pagehide", flushPostProgress);
+  window.addEventListener("scroll", onPostScroll, { passive: true });
 });
 onBeforeUnmount(() => {
   _reportReadDuration();
+  flushPostProgress();
+  window.removeEventListener("scroll", onPostScroll);
   document.removeEventListener("keydown", lbKey);
   document.removeEventListener("visibilitychange", _onVisibility);
+  document.removeEventListener("visibilitychange", _onPresenceVisibility);
   window.removeEventListener("pagehide", _reportReadDuration);
+  window.removeEventListener("pagehide", flushPostProgress);
+  if (_progressRaf) { window.cancelAnimationFrame(_progressRaf); _progressRaf = 0; }
 });
 watch(() => route.params.slug, () => {
   _reportReadDuration(); // 换文章前先结算上一篇
+  flushPostProgress();   // v7.2.0：换篇前落一次本地进度
   load();
 });
 </script>

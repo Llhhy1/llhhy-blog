@@ -20,7 +20,7 @@
       <router-link to="/ecosystem" @click="drawerOpen = false"><span class="nav-emoji">🌐</span>{{ t('ecosystem') }}</router-link>
       <router-link to="/gallery" @click="drawerOpen = false"><span class="nav-emoji">🖼️</span>{{ t('gallery') }}</router-link>
       <router-link to="/links" @click="drawerOpen = false"><span class="nav-emoji">🤝</span>{{ t('links') }}</router-link>
-      <router-link to="/square" @click="drawerOpen = false"><span class="nav-emoji">💬</span>{{ t('square') }}</router-link>
+      <router-link to="/square" @click="drawerOpen = false"><span class="nav-emoji">💬</span>{{ t('circle') }}</router-link>
       <router-link to="/social" @click="drawerOpen = false"><span class="nav-emoji">🔗</span>{{ t('social') }}</router-link>
       <router-link to="/series" @click="drawerOpen = false"><span class="nav-emoji">📚</span>{{ t('series') }}</router-link>
       <router-link to="/tags/hot" @click="drawerOpen = false"><span class="nav-emoji">🔥</span>{{ t('hot_tags') }}</router-link>
@@ -64,7 +64,7 @@
         <router-link to="/stats"><span class="nav-emoji">📊</span>{{ t('stats') }}</router-link>
         <router-link to="/tags/hot"><span class="nav-emoji">🔥</span>{{ t('hot_tags') }}</router-link>
         <router-link to="/links"><span class="nav-emoji">🤝</span>{{ t('links') }}</router-link>
-        <router-link to="/square"><span class="nav-emoji">💬</span>{{ t('square') }}</router-link>
+        <router-link to="/square"><span class="nav-emoji">💬</span>{{ t('circle') }}</router-link>
         <router-link to="/guestbook"><span class="nav-emoji">📝</span>{{ t('guestbook') }}</router-link>
         <!-- v4.1.0：外站入口（「工具箱」）。⚠️ 与下面的「更多」是**两回事**：
              这里的条目是外部域名，必须带 target=_blank + rel=noopener，
@@ -246,7 +246,7 @@ const drawerRef = ref(null);
 const hamburgerRef = ref(null);
 const CRUMB_LABELS = {
   archive: "归档", stats: "统计", annual: "年度", about: "关于",
-  ecosystem: "生态", gallery: "相册", links: "友链", square: "广场",
+  ecosystem: "生态", gallery: "相册", links: "友链", square: "博客圈",
   social: "社交", series: "系列", tags: "标签", docs: "文档",
   guestbook: "留言", search: "搜索", post: "文章", login: "登录",
   register: "注册", hot: "热门", album: "相册",

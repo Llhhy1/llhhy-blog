@@ -2586,3 +2586,191 @@ button.captcha-img:focus-visible {
 /* 右栏标签只留前 18 个：线上 59 个标签会把右栏拉成一屏半（全部标签在 /tags/hot） */
 :root[data-layout="dream"] .dream-col-right .tag-cloud .tag:nth-child(n+19) { display: none; }
 /* ==== v7.1.0 DREAM THEME END ================================================ */
+
+/* ==== v7.2.0 · 读者在场感（Reader Alive） ====================================
+   停留提示 / 继续阅读 / 读完回执。设计文档：docs/reader-alive-design.md
+   纪律：颜色一律用既有 token（不写死 hex）；不新增 @media（reduced-motion 由
+   全局 0.01ms 兜底）；动效只动 opacity / transform；停用档在 data-motion=off 下关掉。
+   ============================================================================ */
+@keyframes ra-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 停留提示的定位锚：只有被提示的那张卡片需要 relative + 轻描边（不改布局） */
+.post-card.is-ra-dwell {
+  position: relative;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ra-dwell {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 28px);
+  padding: 4px 8px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .10);
+  font-size: var(--type-xs, 12px);
+  line-height: var(--leading-base, 1.6);
+  animation: ra-in .22s ease both;
+}
+.ra-dwell-text {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ra-dwell-text:hover { text-decoration: underline; }
+.ra-dwell-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--type-md, 16px);
+  line-height: var(--leading-flat, 1);
+  cursor: pointer;
+}
+.ra-dwell-close:hover { background: var(--surface-2); color: var(--text); }
+.ra-dwell-close:focus-visible,
+.ra-resume-link:focus-visible,
+.ra-resume-go:focus-visible,
+.ra-finish-go:focus-visible,
+.ra-finish-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 继续阅读：列表顶部一行入口 / 文章页「上次读到」胶囊 */
+.ra-resume {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-2);
+  font-size: var(--type-sm, 13px);
+  line-height: var(--leading-base, 1.6);
+  animation: ra-in .22s ease both;
+}
+.ra-resume-link {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.ra-resume-link:hover .ra-resume-text { color: var(--accent); text-decoration: underline; }
+.ra-resume-text { font-weight: 600; overflow-wrap: anywhere; }
+.ra-resume-pct {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--type-xs, 12px);
+}
+.ra-resume-bar {
+  flex: 1 1 80px;
+  min-width: 60px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.ra-resume-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: var(--accent);
+}
+.ra-resume-inline { margin: 8px 0 14px; padding: 8px 12px; }
+.ra-resume-go {
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent, var(--surface));
+  font-size: var(--type-sm, 13px);
+  font-weight: 600;
+  line-height: var(--leading-snug, 1.4);
+  cursor: pointer;
+}
+.ra-resume-go:hover { filter: brightness(1.06); }
+
+/* 读完回执：文末内联卡片，只指向下方已有的点赞按钮与评论区 */
+.ra-finish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 22px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--type-meta, 14px);
+  line-height: var(--leading-loose, 1.75);
+  animation: ra-in .24s ease both;
+}
+.ra-finish-main { flex: 1 1 220px; min-width: 0; }
+.ra-finish-title { margin: 0; font-size: var(--type-base, 15px); font-weight: 700; color: var(--text); }
+.ra-finish-tip { margin: 2px 0 0; font-size: var(--type-sm, 13px); color: var(--text-muted); }
+.ra-finish-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ra-finish-points { font-size: var(--type-xs, 12px); color: var(--text-muted); }
+.ra-finish-go {
+  padding: 6px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--type-sm, 13px);
+  font-weight: 600;
+  line-height: var(--leading-snug, 1.4);
+  cursor: pointer;
+}
+.ra-finish-go:hover { background: var(--accent); color: var(--on-accent, var(--surface)); }
+.ra-finish-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--type-md, 16px);
+  line-height: var(--leading-flat, 1);
+  cursor: pointer;
+}
+.ra-finish-close:hover { background: var(--surface); color: var(--text); }
+
+/* 动效关闭档：不淡入、不位移（系统 prefers-reduced-motion 由全局 0.01ms 规则兜底） */
+:root[data-motion="off"] .ra-dwell,
+:root[data-motion="off"] .ra-resume,
+:root[data-motion="off"] .ra-finish {
+  animation: none;
+}
+/* ==== v7.2.0 READER ALIVE END ================================================ */

@@ -2774,3 +2774,25 @@ button.captcha-img:focus-visible {
   animation: none;
 }
 /* ==== v7.2.0 READER ALIVE END ================================================ */
+
+/* ==== v7.3.0 · 文章页 TOC 联动高亮与锚点避让 =================================
+   滚动时高亮当前章节（PostView 的 .toc-active）：色条 + 字重双通道（不只靠颜色）。
+   颜色走 --accent：浅底 4.78:1、深底 4.70:1（均过 4.5:1），随主题 token 联动。
+   锚点避让：文章页标题此前没有 scroll-margin-top，点击目录会把标题顶到 58px 吸顶头
+   之下（/docs 页 v4.12.0 已修，文章页漏了），归一到 86px（58 + 28 视觉留白）。 */
+.toc li.toc-active { position: relative; }
+.toc li.toc-active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 1em;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.toc li.toc-active > a { color: var(--accent); font-weight: 600; }
+.post-body h2[id],
+.post-body h3[id] { scroll-margin-top: 86px; }
+/* ==== v7.3.0 TOC ACTIVE END ================================================= */

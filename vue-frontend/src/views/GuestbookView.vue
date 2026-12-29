@@ -2,9 +2,15 @@
   <div class="layout">
     <div class="content">
       <h1 class="page-title">留言墙</h1>
-      <p class="empty" v-if="!state.user">{{ t("guestbook_tip") }}</p>
+      <p class="hint" v-if="!state.user">{{ t("guestbook_tip") }}</p>
 
-      <form class="guestbook-form" @submit.prevent="submit" v-if="state.user">
+      <!-- v7.4.0：登录口径统一 —— 后端本就允许匿名留言（带 author），此前前端却只对登录用户
+           显示表单。现补上昵称输入，与文章评论保持一致的低门槛。 -->
+      <form class="guestbook-form" @submit.prevent="submit">
+        <div v-if="!state.user" class="gb-author-row">
+          <label class="sr-only" for="gb-author">{{ t("cf_author") }}</label>
+          <input id="gb-author" name="author" autocomplete="nickname" type="text" v-model="author" :placeholder="t('cf_author')" :aria-label="t('cf_author')" maxlength="20" required />
+        </div>
         <label class="sr-only" for="gb-content">{{ t("gb_content_label") }}</label>
         <textarea id="gb-content" name="content" v-model="content" :placeholder="t('gb_content')" :aria-label="t('gb_content_label')" maxlength="500" rows="4" required></textarea>
         <!-- v3.1.6 可选增强：留言验证码 -->
@@ -18,7 +24,6 @@
           <span :class="'comment-status ' + statusClass" role="status" aria-live="polite" style="margin-left:10px;">{{ status }}</span>
         </div>
       </form>
-      <p v-else class="hint">{{ t("guestbook_login_hint_a") }} <router-link to="/login">{{ t("login") }}</router-link> {{ t("guestbook_login_hint_b") }}</p>
 
       <div class="guestbook-list">
         <div v-for="g in items" :key="g.id" class="guestbook-item">
@@ -40,6 +45,7 @@ import { state, t } from "../store.js";
 import Sidebar from "../components/Sidebar.vue";
 
 const items = ref([]);
+const author = ref("");
 const content = ref("");
 const status = ref("");
 const statusClass = ref("");
@@ -74,7 +80,9 @@ async function load() {
 }
 async function submit() {
   if (!content.value.trim()) { status.value = "留言不能为空"; statusClass.value = "error"; return; }
+  if (!state.user && !author.value.trim()) { status.value = "请填写昵称"; statusClass.value = "error"; return; }
   const body = { content: content.value.trim() };
+  if (!state.user) body.author = author.value.trim();
   if (captchaEnabled.value) body.captcha = captcha.value.trim();
   status.value = "发送中…"; statusClass.value = "";
   try {

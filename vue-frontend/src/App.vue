@@ -26,6 +26,8 @@
       <router-link to="/tags/hot" @click="drawerOpen = false"><span class="nav-emoji">🔥</span>{{ t('hot_tags') }}</router-link>
       <router-link to="/docs" @click="drawerOpen = false"><span class="nav-emoji">📖</span>{{ t('docs') }}</router-link>
       <router-link to="/guestbook" @click="drawerOpen = false"><span class="nav-emoji">📝</span>{{ t('guestbook') }}</router-link>
+      <router-link to="/favorites" @click="drawerOpen = false"><span class="nav-emoji">⭐</span>{{ t('favorites') }}</router-link>
+      <router-link to="/leaderboard" @click="drawerOpen = false"><span class="nav-emoji">🏆</span>{{ t('leaderboard') }}</router-link>
       <!-- v4.1.0：多条外部入口收进「🧰 工具箱」下拉（避免平铺撑破 nowrap 导航） -->
       <div v-if="siteEntries.length" class="nav-toolbox nav-toolbox--drawer">
         <button type="button" class="site-toolbox-toggle" aria-haspopup="true" :aria-expanded="toolboxOpen" @click="openToolbox"><span class="nav-emoji">🧰</span>{{ t('toolbox') }} <span class="toolbox-caret">▾</span></button>
@@ -89,6 +91,8 @@
             <router-link to="/ecosystem" class="more-link" @click="closeMore"><span class="nav-emoji">🌐</span>{{ t('ecosystem') }}</router-link>
             <router-link to="/gallery" class="more-link" @click="closeMore"><span class="nav-emoji">🖼️</span>{{ t('gallery') }}</router-link>
             <router-link to="/social" class="more-link" @click="closeMore"><span class="nav-emoji">🔗</span>{{ t('social') }}</router-link>
+            <router-link to="/favorites" class="more-link" @click="closeMore"><span class="nav-emoji">⭐</span>{{ t('favorites') }}</router-link>
+            <router-link to="/leaderboard" class="more-link" @click="closeMore"><span class="nav-emoji">🏆</span>{{ t('leaderboard') }}</router-link>
             <template v-for="ni in pluginNav" :key="'more-' + ni.label">
               <a :href="ni.href || ni.to" class="plugin-nav-link more-link" @click="closeMore"><span v-if="ni.icon" class="nav-emoji">{{ ni.icon }}</span>{{ ni.label }}</a>
             </template>

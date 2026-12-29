@@ -33,6 +33,30 @@ def is_http_url(url):
     return p.scheme in ("http", "https") and bool((p.hostname or "").strip())
 
 
+def notify_reply(parent_author, from_author, content, link):
+    """v7.4.0：评论被回复时给父评论作者发站内通知。
+
+    - 仅当父评论作者名能对应到**注册用户**时发（匿名评论无账号可收）；
+    - 自己回复自己不通知；文案截断到 80 字，与 @提及通知同风格；
+    - 任何异常都随主流程降级（不能因为通知失败让评论提交失败）。
+    """
+    try:
+        from models import db, User, Notification
+        if not parent_author or not from_author or parent_author == from_author:
+            return
+        u = User.query.filter_by(username=parent_author).first()
+        if not u:
+            return
+        db.session.add(Notification(
+            user_id=u.id,
+            content=(f"{from_author} 回复了你的评论：{(content or '')[:80]}")[:300],
+            link=link or "",
+        ))
+        db.session.commit()
+    except Exception:  # noqa: S110, BLE001  旁路/兜底路径，失败按降级处理，不影响评论主流程
+        pass
+
+
 def notify_mentioned(content, link, from_author, post_id=None):  # noqa: ARG001  签名由调用方/接口约定决定，不能删改
     """解析评论/动态内容里的 @username，给被提及的注册用户生成站内通知。
     - content: 评论原文；link: 点击通知跳转地址；from_author: 提及者昵称（文案用）

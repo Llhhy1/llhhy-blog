@@ -177,6 +177,25 @@ def award_interaction(reason, post_id=None):
         return None
 
 
+def award_interaction_info(reason, post_id=None):
+    """v7.4.0：`award_interaction` 的可观测版 → {"awarded", "points", "token"}。
+
+    分享积分这类「前端需要知道这次是否真的加了分 / 加完多少分」的场景用它；
+    任何异常照旧吞掉（返回全 False/0），绝不影响主流程。
+    """
+    out = {"awarded": False, "points": 0, "token": None}
+    try:
+        r, is_new = current_reader()
+        out["awarded"] = bool(award(r, reason, post_id))
+        out["points"] = r.points or 0
+        out["token"] = r.token if is_new else None
+    except Exception as e:  # noqa: BLE001  积分是旁路功能：任何异常都必须吞掉，绝不影响主流程
+        with contextlib.suppress(Exception):
+            from flask import current_app
+            current_app.logger.warning("gamify award failed: %s", e)
+    return out
+
+
 # ----------------------------------------------------------------------
 # 保留策略（2026-09-29 产品决策）
 #

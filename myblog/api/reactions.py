@@ -11,6 +11,11 @@ v3.24.0 存储改造（Setting 治理）：
 其余行为不变：
 - GET 支持批量 `ids=1,2,3`（上限 300），避免前端 N+1 请求。
 - POST 有 IP 限流（40 次/分钟）；仅允许对「已审核」评论回应；匿名可用（与评论一致）。
+
+v7.4.0：**服务端按读者去重** —— 每个读者对每条评论每个表情的回应记录落
+`ReaderAction`（kind=`react`，target=评论 id，extra=emoji）；已回应再点 add 幂等
+不加计数，remove 只在删掉自己的记录时减计数（升级前的历史计数无记录，不能被任意人清零）。
+GET 额外返回 `mine`（当前读者点过的表情），前端不再依赖 localStorage 去重。
 """
 import json
 
@@ -92,7 +97,13 @@ def comment_reactions_get():
                 items[str(c)] = json.loads(v) if v else {}
             except Exception:
                 items[str(c)] = {}
-    return jsonify({"allowed": ALLOWED, "items": items})
+    # v7.4.0：当前读者点过哪些表情（服务端真值，替代原先只存浏览器的 localStorage）
+    visible_cids = [c for c in cids if c in mp]
+    mine = {}
+    if visible_cids:
+        from reader_actions import KIND_REACT, mine_for
+        mine = {str(k): v for k, v in mine_for(KIND_REACT, visible_cids).items() if v}
+    return jsonify({"allowed": ALLOWED, "items": items, "mine": mine})
 
 
 @api_bp.route("/comments/<int:cid>/reactions", methods=["POST"])
@@ -100,7 +111,8 @@ def comment_reactions_post(cid):
     # 限流：同一 IP 60 秒内最多 40 次表情操作（防刷）
     if not rate_limit(client_key("api_react"), limit=40, window=60):
         return jsonify({"error": "操作过于频繁，请稍后再试"}), 429
-    c = db.session.get(Comment, cid)
+    # v7.4.0：可见性与 GET 同口径（原实现只判存在+已审核，私密文章下的评论能写动作）
+    c = _readable_comment(cid)
     if not c or not getattr(c, "approved", True):
         return jsonify({"error": "评论不存在"}), 404
     data = request.get_json(silent=True) or {}
@@ -108,12 +120,25 @@ def comment_reactions_post(cid):
     action = (data.get("action") or "add").strip()
     if emoji not in ALLOWED:
         return jsonify({"error": "不支持的表情"}), 400
+    # v7.4.0：服务端按读者去重（ReaderAction：reader_id + kind=react + cid + emoji）。
+    # 已加过再点 add 幂等返回当前计数；remove 只有删掉自己的记录才减计数
+    # （升级前的历史计数没有记录，删不掉也不该被任意人清零）。
+    from reader_actions import KIND_REACT, attach_cookie, record, remove
+    if action == "remove":
+        removed = remove(KIND_REACT, cid, emoji)
+        counts = _load(cid)
+        if removed:
+            n = max(0, int(counts.get(emoji, 0) or 0) - 1)
+            if n > 0:
+                counts[emoji] = n
+            else:
+                counts.pop(emoji, None)
+            _save(cid, counts)
+        return jsonify({"ok": True, "counts": counts, "on": False})
+    created, _r, is_new = record(KIND_REACT, cid, emoji)
     counts = _load(cid)
-    n = int(counts.get(emoji, 0) or 0)
-    n = max(0, n - 1) if action == "remove" else min(_MAX_PER_EMOJI, n + 1)
-    if n > 0:
-        counts[emoji] = n
-    else:
-        counts.pop(emoji, None)
-    _save(cid, counts)
-    return jsonify({"ok": True, "counts": counts})
+    if created:
+        counts[emoji] = min(_MAX_PER_EMOJI, int(counts.get(emoji, 0) or 0) + 1)
+        _save(cid, counts)
+    resp = jsonify({"ok": True, "counts": counts, "on": True})
+    return attach_cookie(resp, _r, is_new)

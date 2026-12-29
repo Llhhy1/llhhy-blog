@@ -19,6 +19,12 @@
       <span v-if="post.author"> · ✍️ {{ post.author }}</span>
       <span v-if="post.category"> · <router-link :to="`/category/${post.category.slug}`">{{ post.category.name }}</router-link></span>
       <span> · {{ post.views || 0 }} 阅读</span>
+      <!-- v7.4.0 卡片快捷收藏（服务端 ReaderAction，与文章页/收藏页共享同一状态） -->
+      <button type="button" class="fav-btn fav-btn--mini" :class="{ on: isFav(post.slug) }"
+              :aria-pressed="isFav(post.slug) ? 'true' : 'false'"
+              :aria-label="isFav(post.slug) ? t('fav_remove') : t('fav_add')"
+              :title="isFav(post.slug) ? t('fav_remove') : t('fav_add')"
+              @click.prevent.stop="onFav">{{ isFav(post.slug) ? '★' : '☆' }}</button>
     </p>
     <p v-if="post.summary" class="post-summary">{{ post.summary }}</p>
     <router-link class="read-more" :to="`/post/${post.slug}`">阅读全文 →</router-link>
@@ -35,8 +41,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { state, t } from "../store.js";
 import { observeDwellCard, dismissDwell, readerAliveMode } from "../lib/reader-alive.js";
+import { isFav, toggleFav } from "../lib/favorites.js";
 
 const props = defineProps({ post: Object });
+async function onFav() {
+  if (!props.post || !props.post.slug) return;
+  await toggleFav(props.post.slug);
+}
 // v7.1.0 梦屿布局判定：与 HomeView 同源（state.site.theme_bundle），无包时回落 false。
 const isDream = computed(() => {
   const b = state.site.theme_bundle;

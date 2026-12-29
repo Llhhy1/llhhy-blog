@@ -112,9 +112,17 @@
 
         <div class="share-row">
           <SharePanel :title="post.title" :slug="post.slug" />
+          <!-- v7.4.0 收藏 / 稍后读：服务端 ReaderAction 存储；按钮态走共享响应式集合 -->
+          <button type="button" class="fav-btn" :class="{ on: faved }"
+                  :aria-pressed="faved ? 'true' : 'false'"
+                  :aria-label="faved ? t('fav_remove') : t('fav_add')"
+                  @click="onToggleFav">
+            <span aria-hidden="true">{{ faved ? '★' : '☆' }}</span>
+            {{ faved ? t('fav_added') : t('fav_add') }}
+          </button>
         </div>
 
-        <LikeButton :slug="post.slug" :count="post.likes || 0" />
+        <LikeButton :slug="post.slug" :count="post.likes || 0" :liked="!!post.liked" />
         <CommentForm :slug="post.slug" />
       </article>
     </div>
@@ -171,10 +179,17 @@ import Sidebar from "../components/Sidebar.vue";
 import LikeButton from "../components/LikeButton.vue";
 import CommentForm from "../components/CommentForm.vue";
 import SharePanel from "../components/SharePanel.vue";
+import { isFav, syncFav, toggleFav } from "../lib/favorites.js";
 
 const route = useRoute();
 const router = useRouter();
 const post = ref(null);
+// v7.4.0 收藏：按钮态来自共享响应式集合（服务端 ReaderAction 为真值）
+const faved = computed(() => isFav(post.value && post.value.slug));
+async function onToggleFav() {
+  if (!post.value || !post.value.slug) return;
+  await toggleFav(post.value.slug);
+}
 // v3.17.0：A 内容 AI 摘要（后端 Setting 存储，公开只读获取）
 const aiSummary = ref("");
 const aiTags = ref("");
@@ -265,6 +280,8 @@ async function load() {
     const url = `/api/post/${encodeURIComponent(slug)}` + (ql ? `?lang=${encodeURIComponent(ql)}` : "");
     const data = await apiGet(url);
     post.value = data;
+    // v7.4.0 收藏：详情接口自带 favorited 真值，同步进共享集合（防加载时序导致按钮闪错）
+    syncFav(data.slug, !!data.favorited);
     related.value = [];
     rewardQrDefault.value = state.site.reward_qr_default || "";
     setContentLang(data.lang || "zh");   // v3.21.0：内容语言驱动列表 ?lang= 与 <html lang>

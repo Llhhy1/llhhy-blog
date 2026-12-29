@@ -2,6 +2,7 @@
 import { reactive, readonly } from "vue";
 import { apiGet, apiPost, setCsrfToken, clearCsrfToken } from "./lib/api.js";
 import { toast } from "./lib/toast.js";
+import { initFavorites } from "./lib/favorites.js";
 
 export const state = reactive({
   site: { site_name: "我的博客", site_title: "我的博客", site_note: "",
@@ -104,8 +105,7 @@ const I18N = {
     "cf_captcha": "验证码（不区分大小写）", "captcha_refresh": "换一张验证码",
     "comment_submit": "提交评论", "reply_submit": "提交回复",
     "gb_content_label": "留言内容", "gb_content": "写点什么留给站长…（必填，500 字内）",
-    "gb_submit": "发送留言", "guestbook_tip": "登录后也可以在这里留言哦～",
-    "guestbook_login_hint_a": "前往", "guestbook_login_hint_b": "后留言。",
+    "gb_submit": "发送留言", "guestbook_tip": "填写昵称即可匿名留言；登录后会显示你的用户名。",
     /* v7.2.0 读者在场感（Reader Alive）：停留提示 / 继续阅读 / 读完回执 */
     "ra_dwell_cta": "点开读全文",
     "ra_dwell_cta_min": "点开读全文 · 约 {n} 分钟",
@@ -121,6 +121,21 @@ const I18N = {
     "ra_finish_points": "🏅 当前积分 {n}",
     "ra_finish_go": "去看看评论区 ↓",
     "ra_finish_close": "关闭读完提示",
+    /* v7.4.0 主动互动：收藏 / 稍后读 / 读者榜 */
+    "favorites": "收藏",
+    "leaderboard": "读者榜",
+    "fav_add": "收藏",
+    "fav_added": "已收藏",
+    "fav_remove": "取消收藏",
+    "fav_title": "我的收藏",
+    "fav_hint": "收藏保存在服务端，登录后换设备也能看到；匿名收藏跟随本机浏览器。",
+    "fav_empty": "还没有收藏的文章，在文章页或卡片上点 ☆ 就能存到这里。",
+    "fav_saved_at": "收藏于 {time}",
+    "leaderboard_title": "读者榜",
+    "leaderboard_my_points": "我的积分：{n}",
+    "leaderboard_no_badges": "还没有勋章——阅读、评论、分享都能攒积分。",
+    "leaderboard_rules": "积分规则：阅读 +2 / 评论 +5 / 每日访问 +1 / 分享 +3（每篇每天各计一次）",
+    "leaderboard_empty": "还没有人上榜，来当第一个吧。",
   },
   en: {
     "home": "Home", "archive": "Archive", "stats": "Stats", "about": "About", "docs": "Docs",
@@ -205,8 +220,7 @@ const I18N = {
     "cf_captcha": "CAPTCHA (case-insensitive)", "captcha_refresh": "Get a new CAPTCHA",
     "comment_submit": "Post comment", "reply_submit": "Post reply",
     "gb_content_label": "Message text", "gb_content": "Leave a note for the site owner… (required, 500 chars max)",
-    "gb_submit": "Send message", "guestbook_tip": "You can leave a message after signing in.",
-    "guestbook_login_hint_a": "Go to ", "guestbook_login_hint_b": " to leave a message.",
+    "gb_submit": "Send message", "guestbook_tip": "Leave a message with a nickname — no sign-in required.",
     /* v7.2.0 Reader Alive: dwell hint / resume / reading receipt */
     "ra_dwell_cta": "Open and read",
     "ra_dwell_cta_min": "Open and read · ~{n} min",
@@ -222,6 +236,21 @@ const I18N = {
     "ra_finish_points": "🏅 Points {n}",
     "ra_finish_go": "Go to comments ↓",
     "ra_finish_close": "Dismiss reading receipt",
+    /* v7.4.0 active interactions: favorites / leaderboard */
+    "favorites": "Favorites",
+    "leaderboard": "Readers",
+    "fav_add": "Save",
+    "fav_added": "Saved",
+    "fav_remove": "Remove",
+    "fav_title": "My favorites",
+    "fav_hint": "Favorites are stored server-side; sign in to see them across devices (guests: this browser only).",
+    "fav_empty": "No favorites yet. Tap ☆ on a post or card to save it here.",
+    "fav_saved_at": "Saved {time}",
+    "leaderboard_title": "Reader leaderboard",
+    "leaderboard_my_points": "My points: {n}",
+    "leaderboard_no_badges": "No badges yet — read, comment and share to earn points.",
+    "leaderboard_rules": "Points: read +2 / comment +5 / daily visit +1 / share +3 (once per post per day)",
+    "leaderboard_empty": "Nobody on the board yet. Be the first.",
   },
 };
 
@@ -462,6 +491,7 @@ export async function initSite() {
     if (m.csrf_token) setCsrfToken(m.csrf_token);
   } catch (e) { state.user = null; console.warn("登录状态加载失败（多为未登录，属正常）", e); }
   await initReader();  // v3.21.0 gamification：拉取积分/勋章（发请求即创建/命中读者档案）
+  await initFavorites();  // v7.4.0：拉取收藏集合（服务端 ReaderAction，供卡片/文章页/收藏页共用）
   state.loaded = true;
 }
 

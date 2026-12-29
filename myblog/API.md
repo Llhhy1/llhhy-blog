@@ -1,8 +1,8 @@
 # llhhy-blog API 文档
 
-> 版本：**v7.3.1**（2026-12-29 同步：目录瘦身 —— 只列 h2 + 限高 260px 内部滚动；**无新增 / 删除接口**，接口路径与接口总数不变、向后兼容）
+> 版本：**v7.4.0**（2026-12-29 同步：主动互动闭环 —— 新增 `POST /api/post/<slug>/share`、`POST /api/post/<slug>/favorite`、`GET /api/favorites`；`POST /api/post/<slug>/like` 按读者去重并返回 `liked`；`GET /api/post/<slug>` 增加 `liked` / `favorited`；`GET /api/comments/reactions` 增加 `mine`、`POST /api/comments/<int:cid>/reactions` 按读者去重并返回 `on`；评论被回复给注册用户发站内通知）
 >
-> 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **177 条**）与后台页面调用的
+> 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **180 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
 > 共用这些接口；你也可以用它们定制自己的客户端、App 或第三方应用。
 >
@@ -16,7 +16,7 @@
 - [模块结构](#模块结构)
 - [认证与验证码 /auth](#认证与验证码-auth)（17 条）
 - [站点信息 /site](#站点信息-site)（4 条）
-- [文章 /posts](#文章-posts)（17 条）
+- [文章 /posts](#文章-posts)（20 条）
 - [统计 /stats](#统计-stats)（8 条）
 - [社交广场 /social](#社交广场-social)（6 条）
 - [专题 /series](#专题-series)（2 条）
@@ -489,7 +489,7 @@ myblog/
 ### `GET /api/notifications` — 通知列表
 
 - 鉴权：公开（未登录时返回空列表，不报 401）
-- 说明：返回当前用户的未读通知数与最近 20 条通知（评论 @ 提醒等）
+- 说明：返回当前用户的未读通知数与最近 20 条通知（评论 @ 提醒、评论被回复提醒等）
 - 请求：无
 - 成功：`200 {"unread": 3, "items": [{"id", "content", "link", "is_read", "created_at"}]}`
 - 失败：无
@@ -626,9 +626,9 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/post/<slug>` — 文章详情（正文 + 已通过审核的评论）
 
 - 鉴权：公开（私密文章仅超级管理员可见，其余一律 404）
-- 说明：返回文章卡片字段 + 渲染后的正文 HTML + 已审核评论 + 系列上下篇 + 多语言入口。**本接口会写库**：同 IP 24 小时内对同一篇只计一次阅读量（`views += 1`），并给读者加阅读积分（首次访问会下发 `reader_token` Cookie）
+- 说明：返回文章卡片字段 + 渲染后的正文 HTML + 已审核评论 + 系列上下篇 + 多语言入口。**本接口会写库**：同 IP 24 小时内对同一篇只计一次阅读量（`views += 1`），并给读者加阅读积分（首次访问会下发 `reader_token` Cookie）；另返回当前读者的 `liked` / `favorited` 布尔值（服务端 ReaderAction 真值，无 Cookie 的匿名访客为 false）
 - 请求：`?lang=en`（可选，请求同组译文；不可见则回退本篇）
-- 成功：`200 {<文章卡片字段>, "html": "<正文 HTML>", "comments": [<评论>...], "series": {"slug": "...", "name": "...", "prev": {"slug", "title"} | null, "next": {...} | null} | null, "lang": "zh", "translation_group": "...", "translations": [{"lang", "slug", "title"}]}`
+- 成功：`200 {<文章卡片字段>, "html": "<正文 HTML>", "comments": [<评论>...], "series": {"slug": "...", "name": "...", "prev": {"slug", "title"} | null, "next": {...} | null} | null, "lang": "zh", "translation_group": "...", "translations": [{"lang", "slug", "title"}], "liked": true, "favorited": false}`
 - 失败：`404 {"error": "页面或资源不存在"}`
 
 ### `GET /api/categories` — 分类列表
@@ -702,15 +702,39 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `POST /api/post/<slug>/like` — 点赞
 
 - 鉴权：公开（需 CSRF Token）
-- 说明：对文章 `likes` 计数 +1 并落库；**只支持加，没有取关参数**。同一 IP 对同一篇 60 秒内最多 20 次
+- 说明：对文章 `likes` 计数 +1 并落库；**只支持加，没有取消赞参数**。v7.4.0 起**按读者去重**（`reader_action`：登录按账号跨设备合并、匿名按 `reader_token` Cookie；已赞过再点幂等返回当前计数，不再 +1）。同一 IP 对同一篇 60 秒内最多 20 次（无 Cookie 客户端的粗粒度防刷）
 - 请求：无
-- 成功：`200 {"likes": 13}`（超限时同样返回 `200` 与当前 `likes`，只是不累加）
+- 成功：`200 {"likes": 13, "liked": true}`（超限 / 已赞过同样返回 `200` 与当前 `likes`，只是不累加）
 - 失败：`404 {"error": "页面或资源不存在"}`
+
+### `POST /api/post/<slug>/share` — 分享记分
+
+- 鉴权：公开（需 CSRF Token）
+- 说明：记录一次分享并给当前读者加分享积分（`gamify` 的 `share`：+3，同读者 + 同文章 + 同一天只计一次，`PointLog` 唯一键去重）；积分是旁路，任何异常都不影响分享。同一 IP 60 秒内最多 30 次
+- 请求：无
+- 成功：`200 {"ok": true, "awarded": true, "points": 6}`（`awarded=false` 表示今天已分享过该篇或积分旁路未生效；`points` 为当前读者总分）
+- 失败：`404 {"error": "页面或资源不存在"}`
+
+### `POST /api/post/<slug>/favorite` — 收藏 / 取消收藏
+
+- 鉴权：公开（需 CSRF Token；登录按账号跨设备合并，匿名按 `reader_token` Cookie）
+- 说明：收藏 / 稍后读的服务端记录（`reader_action`：kind=`fav`，幂等）；同一 IP 60 秒内最多 60 次
+- 请求：JSON 可选字段 `action`：`add`（默认）/ `remove`
+- 成功：`200 {"ok": true, "favorited": true, "created": true}`（取消收藏：`{"ok": true, "favorited": false}`）
+- 失败：`404 {"error": "页面或资源不存在"}`；`429 {"error": "操作过于频繁，请稍后再试"}`
+
+### `GET /api/favorites` — 我的收藏列表
+
+- 鉴权：公开（登录按账号合并全部设备的收藏；匿名按 `reader_token` Cookie；无 Cookie 返回空列表）
+- 说明：按收藏时间倒序返回前台可见文章（同篇多设备收藏只留最近一条；已删除 / 转私密的文章静默剔除）；每条附 `saved_at`；限流 60 次/分钟
+- 请求：无
+- 成功：`200 {"items": [{<文章卡片>, "saved_at": "2026-12-29 12:30"}], "total": 1}`
+- 失败：`429 {"error": "too_many_requests"}`
 
 ### `POST /api/post/<slug>/comment` — 发表评论
 
 - 鉴权：公开（已登录自动取会话用户名；未登录须传 `author`）
-- 说明：写入评论并按设置决定是否进入待审核；记录 IP 属地与设备；触发插件事件与站内 @ 通知；给读者加评论积分
+- 说明：写入评论并按设置决定是否进入待审核；记录 IP 属地与设备；触发插件事件与站内 @ 通知；给读者加评论积分；v7.4.0 起**被回复的父评论作者若为注册用户会收到站内通知**（`link` 为 `/post/<slug>#comments`；待审核评论通过后再补发，自己回复自己不通知）
 - 请求：JSON 或表单，字段 `content`（必填，≤2000 字）、`author`（未登录必填）、`email`（可选，仅存 MD5 哈希）、`parent_id`（可选，必须属于同一篇文章）、`reply_to`（可选）、`captcha`（站点开启评论验证码时必填）
 - 成功：`201 {"ok": true, "comment": {<评论字段>}, "pending": false}`（`pending` 为是否需审核）
 - 失败：`404 {"error": "页面或资源不存在"}`；`429 {"error": "评论过于频繁，请稍后再试"}`；`400 {"error": "请先完成验证码校验"}`；`400 {"error": "评论最多 2000 字"}`；`400 {"error": "昵称和评论内容不能为空"}`；`400 {"error": "请填写有效的电子邮箱"}`；`400 {"error": "评论包含不被允许的词汇，已被过滤"}`；`400 {"error": "回复的评论不存在"}`
@@ -869,17 +893,17 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/comments/reactions` — 批量回读表情计数
 
 - 鉴权：公开
-- 说明：按评论 id 批量回读表情计数，避免前端 N+1 请求；同时返回允许使用的表情白名单
+- 说明：按评论 id 批量回读表情计数，避免前端 N+1 请求；同时返回允许使用的表情白名单；v7.4.0 起额外返回 `mine`（当前读者点过的表情，按评论 id 分组；登录按账号合并、匿名按 Cookie），前端据此高亮，不再依赖 localStorage
 - 请求：`?ids=1,2,3`（可选，逗号分隔，最多取前 300 个）
-- 成功：`200 {"allowed": ["👍", "❤️", "😂", "🎉", "🤔", "👏"], "items": {"1": {"👍": 2}}}`
+- 成功：`200 {"allowed": ["👍", "❤️", "😂", "🎉", "🤔", "👏"], "items": {"1": {"👍": 2}}, "mine": {"1": ["👍"]}}`
 - 失败：无
 
 ### `POST /api/comments/<int:cid>/reactions` — 对评论加/减表情
 
 - 鉴权：公开（匿名可用，与发表评论一致；需 CSRF Token）
-- 说明：计数存于该评论自身的 `Comment.reactions` 字段（JSON），每条评论独立、互不干扰；仅允许对「已审核」的评论回应；同一 IP 60 秒内最多 40 次。注：所属文章当前不可见时计数不落库
+- 说明：计数存于该评论自身的 `Comment.reactions` 字段（JSON），每条评论独立、互不干扰；v7.4.0 起**按读者去重**：读者的回应记录落 `reader_action`（kind=`react`），已回应再点 `add` 幂等不加计数；`remove` 只在删掉自己的记录时减计数（升级前的历史计数无记录，不会被任意人清零）。仅允许对「已审核」的评论回应；所属文章不可见时返回 404；同一 IP 60 秒内最多 40 次
 - 请求：JSON 字段 `emoji`（必填，须在白名单内）、`action`（可选，`add` 默认 / `remove`）
-- 成功：`200 {"ok": true, "counts": {"👍": 3}}`
+- 成功：`200 {"ok": true, "counts": {"👍": 3}, "on": true}`（`on` 为操作后当前读者对该表情的回应状态）
 - 失败：`429 {"error": "操作过于频繁，请稍后再试"}`；`404 {"error": "评论不存在"}`（评论不存在或未审核通过）；`400 {"error": "不支持的表情"}`
 
 该模块源码位置：`myblog/api/reactions.py`

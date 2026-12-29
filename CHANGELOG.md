@@ -10,6 +10,33 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.4.0（2026-12-29 · 主动互动闭环：回复通知 / 点赞与表情服务端去重 / 收藏稍后读 / 分享积分 / 读者榜 / 留言匿名）
+
+来源：站主问「现在有哪些功能，特别是主动互动环节」，盘点后暴露 6 处断点（评论被回复无通知、无收藏、点赞与表情不去重、积分榜无前台页、留言板前后端口径不一致、分享积分预留未接）→ 站主确认「全部都做」，并同意新增一张 `reader_action` 表（**只加新表、不改既有表**）。
+
+### 数据层
+- 新增 `ReaderAction`（`models.py` + 迁移 `e7a4c9d2b8f1_reader_action.py`，down_revision `b7c2e91a4d63`）：`reader_id + kind + target_id + extra` 唯一键，承载三类动作 —— `like`（文章）/ `fav`（文章）/ `react`（评论，extra=emoji）；迁移幂等（已 create_all 的库不重复建），可 downgrade。
+- 新增服务模块 `myblog/reader_actions.py`：身份口径 = 登录账号（按 `Reader.user_id` 合并全部设备读者档案）/ 匿名 `reader_token` Cookie；**登出后残留的已绑定 Cookie 不再代表原账号**（匿名读写新建匿名档案，避免共享设备串号）；提供 `record / remove / has / mine_for / attach_cookie`。
+
+### 六项互动改造
+- **评论被回复通知**：`utils/web.py::notify_reply`（父评论作者能对应到注册用户、且非自己回复自己才发）；`api/posts.py` 评论提交时若已通过审核立即发；走审核流的在 `admin/comments.py` 通过（含批量）时补发且不重复；`link = /post/<slug>#comments`。SSE 通知流按 Notification 增量推送，实时层零改动。
+- **点赞按读者去重**：`POST /api/post/<slug>/like` 先查 `reader_action` 再记，已赞幂等不再 +1；响应加 `liked`；`GET /api/post/<slug>` 加 `liked` / `favorited`；`LikeButton.vue` 改用服务端 `liked` prop（删 localStorage）。
+- **评论表情按读者去重**：`POST /api/comments/<cid>/reactions` 记录 `reader_action`，重复 add 不再加计数、remove 只在自己记录存在时减（历史计数不会被任意人清零）；POST 补可见性校验（与 GET 同口径，私密文章评论 404）；GET 增加 `mine`；`CommentForm.vue` 用 `d.mine` 替代 localStorage（删 `reacts_*`）。
+- **收藏 / 稍后读**：`POST /api/post/<slug>/favorite`（add/remove 幂等）+ `GET /api/favorites`（可见文章 + `saved_at`）；前端 `lib/favorites.js`（模块级响应式集合、initSite 拉取）+ 文章页 / 卡片收藏按钮 + `/favorites` 页面 + 抽屉 / 更多菜单入口；登录后按账号跨设备合并。
+- **分享积分接上**：新增 `POST /api/post/<slug>/share`（`gamify.award_interaction_info("share")`，+3 / 篇 / 天，`PointLog` 唯一键去重）；`SharePanel.vue` 在复制成功 / 系统分享 / 外站入口点击 / 二维码打开时上报，加分则更新 `state.reader.points` 并提示「分享成功，积分 +3」。
+- **留言板登录口径统一**：后端本就允许匿名（带 author），前端 `GuestbookView.vue` 去掉「仅登录可见表单」，匿名补昵称输入（`name="author"`），与评论一致；`guestbook_tip` 文案同步、移除 `guestbook_login_hint_a/b`。
+- **读者榜前台页**：`/leaderboard`（LeaderboardView）展示我的积分 / 勋章 + `/api/reader/leaderboard?limit=20` + 积分规则；无新接口。
+
+### 接线与样式
+- `router.js` 增 `/favorites`、`/leaderboard`；`App.vue` 抽屉与「更多」下拉各加入口；`store.js` 新增中英文 key（`favorites` / `leaderboard` / `fav_*` 等），`initSite` 末尾 `await initFavorites()`。
+- `global.css` 追加 v7.4.0 段（收藏按钮 / 收藏页 / 读者榜 / 留言昵称输入）：无 `@media`、无 `!important`、无裸 hex、字号全走 `--type-*` 令牌。
+
+### 守卫与证据
+- 新增 `tests/test_interactions_v740.py`（16 条）：回复通知（含审核通过补发不重复、自己不通知）、点赞去重、表情去重 + `mine`、收藏幂等 + 跨设备、分享积分按篇按天去重、留言匿名、前端接线与样式段约束、迁移锚点。
+- 变异验证 7/7 全红：评论通知调用 / 审核补发 / 点赞去重分支 / 表情 add 计数分支 / 跨设备 reader 合并 / 分享按篇去重 / PostView `syncFav` 各改坏一处 → 对应用例红（已还原）。
+- 迁移实证：临时库 `flask db upgrade` 至 `e7a4c9d2b8f1`（`reader_action` 6 列 + `uq_reader_action` 唯一索引 + 2 普通索引）。
+- 全量：**1738 passed / 0 failed**（1 skipped）；ruff 0；`lint_debt.py` 256 基线无新增；`check_i18n.py` 通过；`vite build` 通过。无新依赖；前端需重建；数据库新增 1 张表（head `e7a4c9d2b8f1`）。
+
 ## v7.3.1（2026-12-29 · 目录瘦身：只列 h2 + 限高内部滚动）
 
 来源：站主反馈「v7.3.0 的更新体验不到」。线上真浏览器实测（`post-16`，1280×900）：

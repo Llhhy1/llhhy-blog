@@ -608,6 +608,28 @@ class ReaderBadge(db.Model):
     __table_args__ = (db.UniqueConstraint("reader_id", "badge_id", name="uq_reader_badge"),)
 
 
+class ReaderAction(db.Model):
+    """读者动作台账（v7.4.0）：收藏 / 文章点赞 / 评论表情回应的服务端去重与跨设备记录。
+
+    为什么新增表：这三类动作此前只靠浏览器 localStorage（或全无去重）——
+    换设备就丢、清缓存可无限重复刷计数。用 `Reader` 身份（匿名靠 reader_token，
+    登录按 user_id 归并全部读者档案）+ 唯一键 `(reader_id, kind, target_id, extra)`
+    做服务端幂等，所有动作复用同一张表。
+    - kind: `like`（target=文章 id）/ `fav`（target=文章 id）/ `react`（target=评论 id，extra=emoji）
+    - 与 `PointLog`（积分流水）分开：动作是长期状态、不带分值，也不参与 2 年保留清理。
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    reader_id = db.Column(db.Integer, db.ForeignKey("reader.id"), nullable=False, index=True)
+    kind = db.Column(db.String(20), nullable=False)
+    target_id = db.Column(db.Integer, nullable=False)
+    extra = db.Column(db.String(40), default="", nullable=False, server_default="")
+    created_at = db.Column(db.DateTime, default=utcnow)
+    __table_args__ = (
+        db.Index("uq_reader_action", "reader_id", "kind", "target_id", "extra", unique=True),
+        db.Index("ix_reader_action_kind_target", "kind", "target_id"),
+    )
+
+
 class OAuthAccount(db.Model):
     """OAuth 第三方账号绑定（v3.21.0，config-gated：未配 provider 凭据则整体休眠）。
 

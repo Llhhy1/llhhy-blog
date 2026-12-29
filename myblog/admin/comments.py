@@ -2,7 +2,20 @@
 # 自动切片自 admin.py（v3.11.0）：原样搬运，路由/行为不变。
 from ._helpers import _current_user_or_none, admin_required, log_audit, admin_bp     # 同一蓝图对象
 from flask import flash, redirect, render_template, request, url_for
-from models import Comment, db
+from models import Comment, Post, db
+
+
+def _notify_reply_after_approve(c):
+    """v7.4.0：待审核评论通过后再补发「被回复」通知（提交时评论不可见，不能先推）。"""
+    from utils import notify_reply
+    if not c.parent_id:
+        return
+    parent = db.session.get(Comment, c.parent_id)
+    post = db.session.get(Post, c.post_id)
+    if not parent or not post:
+        return
+    notify_reply(parent.author, c.author, c.content, f"/post/{post.slug}#comments")
+
 
 @admin_bp.route("/comments", methods=["GET"])
 @admin_required
@@ -23,8 +36,11 @@ def comments():
 def approve_comment(cid):
     """审核通过评论。"""
     c = Comment.query.get_or_404(cid)
+    was_pending = not c.approved
     c.approved = True
     db.session.commit()
+    if was_pending:
+        _notify_reply_after_approve(c)   # v7.4.0：只对首次通过的补发，重复点不双发
     flash("评论已通过审核")
     return redirect(url_for("admin.comments", status="pending"))
 
@@ -74,12 +90,16 @@ def batch_approve_comments():
         flash("请先勾选要通过的评论")
         return redirect(url_for("admin.comments"))
     approved = 0
+    newly = []
     for cid in ids:
         c = Comment.query.get(cid)
         if c and not c.approved:
             c.approved = True
+            newly.append(c)
             approved += 1
     db.session.commit()
+    for c in newly:
+        _notify_reply_after_approve(c)   # v7.4.0：批量通过同样补发被回复通知
     log_audit("batch_approve", "comment", None, f"批量通过 {approved} 条评论", user=_current_user_or_none())
     flash(f"已批量通过 {approved} 条评论")
     return redirect(url_for("admin.comments"))

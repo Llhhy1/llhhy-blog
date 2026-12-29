@@ -24,25 +24,25 @@
             <span class="share-ico" style="--b:#188038"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg></span>
             系统分享
           </a>
-          <a class="share-item" :href="shareUrl('weibo')" target="_blank" rel="noopener">
+          <a class="share-item" :href="shareUrl('weibo')" target="_blank" rel="noopener" @click="trackShare">
             <span class="share-ico" style="--b:#e6162d">微</span>微博
           </a>
-          <a class="share-item" :href="shareUrl('qq')" target="_blank" rel="noopener">
+          <a class="share-item" :href="shareUrl('qq')" target="_blank" rel="noopener" @click="trackShare">
             <span class="share-ico" style="--b:#12b7f5">QQ</span>QQ
           </a>
           <button class="share-item" type="button" @click="showQr">
             <span class="share-ico" style="--b:#07c160">微</span>微信扫码
           </button>
-          <a class="share-item" :href="shareUrl('x')" target="_blank" rel="noopener">
+          <a class="share-item" :href="shareUrl('x')" target="_blank" rel="noopener" @click="trackShare">
             <span class="share-ico" style="--b:#0f1419">𝕏</span>Twitter/X
           </a>
-          <a class="share-item" :href="shareUrl('telegram')" target="_blank" rel="noopener">
+          <a class="share-item" :href="shareUrl('telegram')" target="_blank" rel="noopener" @click="trackShare">
             <span class="share-ico" style="--b:#229ed9">TG</span>Telegram
           </a>
-          <a class="share-item" :href="shareUrl('facebook')" target="_blank" rel="noopener">
+          <a class="share-item" :href="shareUrl('facebook')" target="_blank" rel="noopener" @click="trackShare">
             <span class="share-ico" style="--b:#1877f2">f</span>Facebook
           </a>
-          <a class="share-item" :href="shareUrl('linkedin')" target="_blank" rel="noopener">
+          <a class="share-item" :href="shareUrl('linkedin')" target="_blank" rel="noopener" @click="trackShare">
             <span class="share-ico" style="--b:#0a66c2">in</span>LinkedIn
           </a>
         </div>
@@ -65,6 +65,8 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { copyText } from "../lib/clipboard.js";
+import { apiPost } from "../lib/api.js";
+import { state } from "../store.js";
 
 const props = defineProps({
   title: { type: String, default: "" },
@@ -112,18 +114,36 @@ async function copyLink() {
   // v3.17.9：统一走三层兜底复制（Clipboard API → execCommand → 手动提示）
   const ok = await copyText(postUrl.value);
   flash(ok ? "链接已复制，去分享吧！" : "已弹窗，请手动复制链接");
+  if (ok) trackShare();   // v7.4.0：分享记分（每篇每天一次，服务端去重）
+}
+
+// v7.4.0：接上 gamify 预留的 share 积分（+3/篇/天，PointLog 唯一键去重）。
+// 只在本次会话第一次成功上报时提示；失败静默（积分是旁路，不打扰分享）。
+let shareReported = false;
+async function trackShare() {
+  if (shareReported || !props.slug) return;
+  shareReported = true;
+  try {
+    const d = await apiPost(`/api/post/${encodeURIComponent(props.slug)}/share`, {});
+    if (d && d.awarded) {
+      if (state.reader) state.reader.points = Number(d.points) || state.reader.points;
+      flash("分享成功，积分 +3");
+    }
+  } catch (e) { /* 旁路失败静默 */ }
 }
 
 function showQr() {
   qrOpen.value = !qrOpen.value;
   if (qrOpen.value && !qrUrl.value) {
     qrUrl.value = `/api/qr?url=${encodeURIComponent(postUrl.value)}`;
+    trackShare();
   }
 }
 
 async function nativeShare() {
   try {
     await navigator.share({ title: props.title || "", url: postUrl.value });
+    trackShare();
   } catch (e) { /* 用户取消 */ }
 }
 

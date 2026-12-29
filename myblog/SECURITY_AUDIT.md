@@ -1005,6 +1005,21 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R193 · v7.4.0（主动互动闭环：回复通知 / 点赞与表情去重 / 收藏 / 分享积分 / 留言匿名）安全审查
+
+改动面：新增 `models.ReaderAction` + 迁移 `e7a4c9d2b8f1`、`myblog/reader_actions.py`、`myblog/api/posts.py`（点赞去重 / 收藏 / 分享 / 详情 liked+favorited / 回复通知）、`myblog/api/reactions.py`（去重 + mine + POST 可见性校验）、`myblog/utils/web.py::notify_reply`、`myblog/admin/comments.py`（审核通过补发通知）、`myblog/gamify.py::award_interaction_info`；前端 `lib/favorites.js`、4 个组件、2 个新页面、路由 / 导航 / i18n / CSS 段；新增守卫 `tests/test_interactions_v740.py`（16 条）。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 新接口沿用既有限流 + 全局 CSRF 闸门；收藏 / 点赞 / 表情身份按 Reader（登录按账号合并、匿名按 Cookie）；**登出后残留的已绑定 Cookie 不再代表原账号**（匿名读写新建匿名档案，避免共享设备串号） |
+| 横向越权 / 枚举 | `GET /api/favorites` 只返回当前身份自己的动作且仅前台可见文章；`POST /api/post/<slug>/favorite` / `share` 走 `visible_posts_query()`（草稿 / 私密 / 回收站 404）；`comments/<cid>/reactions` POST 补上文章可见性校验（与 GET 同口径，修此前私密文章评论可写动作的口径差） |
+| XSS / 注入 | 通知文案为纯文本（`Notification.content` 前端文本插值）；收藏按钮 / 收藏页 / 读者榜无 `v-html`；新增 SQL 全走 ORM / 参数化 |
+| 通知滥用 | `notify_reply` 只匹配 `User.username` 且自己回复自己不通知；待审核评论不提前推送；文案截断 80 字（≤300 列宽） |
+| 计数完整性 | 点赞 / 表情计数只在 `ReaderAction` 新记录插入成功（唯一键幂等）时 +1；`remove` 未删到记录不扣计数（防任意人清零他人计数） |
+| 数据 / 迁移 | 仅新增一张表（6 列 + 唯一索引 + 2 普通索引），不改任何既有表；迁移幂等、可 downgrade；无新依赖；`gunicorn_conf.py` 未动 |
+
+遗留（已知接受）：无 Cookie 的脚本每次请求会新建匿名 Reader（沿用 `/api/reader/me` 的既有口径，由 IP 限流封顶）；升级前的历史表情计数无归属记录，无法被读者自己取消。
+
 ## R192 · v7.3.1（目录瘦身：只列 h2 + 限高内部滚动）安全审查
 
 改动面：`vue-frontend/src/views/PostView.vue`（`buildToc` 只查 h2 / 去掉 `toc-sub` / 目录项去 `level` / `_tocHeadings` 只认 `h2[id]`）、`vue-frontend/src/styles/global.css`（v7.3.1 段：`.toc` 限高 260px + 内部滚动）、新增守卫 `tests/test_toc_slim_v731.py`。

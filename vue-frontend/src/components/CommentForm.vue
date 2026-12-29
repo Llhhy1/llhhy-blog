@@ -199,20 +199,11 @@ onMounted(() => {
   if (props.slug) { loaded.value = []; total.value = 0; page.value = 1; loadPage(1); }
 });
 
-// v3.17.3：评论表情回应（👍❤️😂🎉🤔👏；计数存后端 Setting KV，本机选择存 localStorage）
+// v3.17.3：评论表情回应（👍❤️😂🎉🤔👏）
+// v7.4.0：本机选择改由服务端 `mine` 下发（ReaderAction 按读者去重），不再用 localStorage。
 const reactAllowed = ref(["👍", "❤️", "😂", "🎉", "🤔", "👏"]);
 const reacts = ref({});   // { cid: { emoji: n } }
-const mine = ref({});     // { cid: [emoji] } 本机已点过的（仅前端去重，非强校验）
-function mineKey() { return "reacts_" + (props.slug || ""); }
-function loadMine() {
-  try {
-    const raw = localStorage.getItem(mineKey());
-    mine.value = raw ? (JSON.parse(raw) || {}) : {};
-  } catch (e) { mine.value = {}; }
-}
-function saveMine() {
-  try { localStorage.setItem(mineKey(), JSON.stringify(mine.value)); } catch (e) {}
-}
+const mine = ref({});     // { cid: [emoji] } 当前读者点过的（服务端真值）
 function countOf(cid, e) {
   const m = reacts.value[cid] || reacts.value[String(cid)] || {};
   return m[e] || 0;
@@ -220,6 +211,13 @@ function countOf(cid, e) {
 function isMine(cid, e) {
   const arr = mine.value[cid] || mine.value[String(cid)] || [];
   return arr.indexOf(e) >= 0;
+}
+function setMine(cid, e, on) {
+  const arr = (mine.value[cid] || mine.value[String(cid)] || []).slice();
+  const i = arr.indexOf(e);
+  if (on && i < 0) arr.push(e);
+  if (!on && i >= 0) arr.splice(i, 1);
+  mine.value = { ...mine.value, [cid]: arr };
 }
 async function loadReacts() {
   const ids = loaded.value.map((c) => c.id).filter(Boolean);
@@ -232,6 +230,11 @@ async function loadReacts() {
       Object.keys(d.items).forEach((k) => { merged[k] = d.items[k]; });
       reacts.value = merged;
     }
+    if (d && d.mine) {
+      const mm = { ...mine.value };
+      Object.keys(d.mine).forEach((k) => { mm[k] = d.mine[k]; });
+      mine.value = mm;
+    }
   } catch (e) {}
 }
 async function react(c, e) {
@@ -243,23 +246,22 @@ async function react(c, e) {
   const n = Math.max(0, (cur[e] || 0) + (on ? -1 : 1));
   if (n) cur[e] = n; else delete cur[e];
   reacts.value = { ...reacts.value, [cid]: cur };
-  const arr = (mine.value[cid] || []).slice();
-  if (on) { const i = arr.indexOf(e); if (i >= 0) arr.splice(i, 1); } else arr.push(e);
-  mine.value = { ...mine.value, [cid]: arr };
-  saveMine();
+  setMine(cid, e, !on);
   try {
     const d = await apiPost(`/api/comments/${cid}/reactions`, { emoji: e, action });
     if (d && d.counts) reacts.value = { ...reacts.value, [cid]: d.counts };
+    // 服务端真值：remove 若没删掉自己的记录（升级前的历史计数）→ 回到未点状态
+    if (d && typeof d.on === "boolean") setMine(cid, e, !!d.on);
   } catch (err) {
-    // 失败回滚本地计数
+    // 失败回滚本地计数与已点状态
     const back = { ...(reacts.value[cid] || {}) };
     const b = Math.max(0, (back[e] || 0) + (on ? 1 : -1));
     if (b) back[e] = b; else delete back[e];
     reacts.value = { ...reacts.value, [cid]: back };
+    setMine(cid, e, on);
     toastErr(err.message || "操作失败");
   }
 }
-loadMine();
 
 function startReply(c) {
   replyingTo.value = { id: c.id, author: c.author };

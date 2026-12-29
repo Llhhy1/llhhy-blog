@@ -101,6 +101,10 @@ def post_detail(slug):
          if m.id != p.id]
         if p.translation_group else []
     )
+    # v7.4.0 主动互动：当前读者是否已赞 / 已收藏（服务端 ReaderAction 去重后的真值）
+    from reader_actions import KIND_FAV, KIND_LIKE, has as _has_action
+    data["liked"] = _has_action(KIND_LIKE, p.id)
+    data["favorited"] = _has_action(KIND_FAV, p.id)
     resp = jsonify(data)
     if _reader_cookie:
         resp.set_cookie(READER_COOKIE, _reader_cookie, max_age=READER_COOKIE_MAXAGE,
@@ -324,9 +328,86 @@ def like(slug):
     # 限流：同一 IP 对单篇文章 60 秒内最多 20 次点赞（防刷量）
     if not rate_limit(client_key("api_like:" + slug), limit=20, window=60):
         return jsonify({"likes": p.likes})
-    p.likes += 1
-    db.session.commit()
-    return jsonify({"likes": p.likes})
+    # v7.4.0：服务端按读者去重（ReaderAction，登录按账号跨设备合并）。
+    # 已赞过再点 = 幂等返回当前计数，不再 +1（此前只靠浏览器 localStorage，
+    # 换设备/清缓存就能无限刷）。限流仍保留作粗粒度防刷（无 Cookie 客户端）。
+    from reader_actions import KIND_LIKE, attach_cookie, has as _has_action, record
+    if _has_action(KIND_LIKE, p.id):
+        return jsonify({"likes": p.likes, "liked": True})
+    created, _r, is_new = record(KIND_LIKE, p.id)
+    if created:
+        p.likes = (p.likes or 0) + 1
+        db.session.commit()
+    resp = jsonify({"likes": p.likes, "liked": True})
+    return attach_cookie(resp, _r, is_new)
+
+
+# ---------- 收藏 / 稍后读（v7.4.0） ----------
+@api_bp.route("/favorites", methods=["GET"])
+def favorites_list():
+    """当前读者的收藏列表（登录按账号跨设备合并；匿名按 reader_token）。"""
+    if not rate_limit(client_key("api_favorites_list"), limit=60, window=60):
+        return jsonify({"error": "too_many_requests"}), 429
+    from reader_actions import KIND_FAV, identity_reader_ids
+    from models import ReaderAction
+    ids = identity_reader_ids()
+    if not ids:
+        return jsonify({"items": [], "total": 0})
+    rows = (ReaderAction.query
+            .filter(ReaderAction.reader_id.in_(ids), ReaderAction.kind == KIND_FAV)
+            .order_by(ReaderAction.created_at.desc(), ReaderAction.id.desc()).all())
+    # 同一篇在多设备各收藏一次 → 只保留最近一条
+    seen, post_ids, saved = set(), [], {}
+    for a in rows:
+        if a.target_id in seen:
+            continue
+        seen.add(a.target_id)
+        post_ids.append(a.target_id)
+        saved[a.target_id] = a.created_at
+    if not post_ids:
+        return jsonify({"items": [], "total": 0})
+    posts = {p.id: p for p in visible_posts_query().filter(Post.id.in_(post_ids)).all()}
+    items = []
+    for pid in post_ids:
+        p = posts.get(pid)
+        if not p:
+            continue          # 收藏后文章被删/转私密：列表里静默剔除
+        item = _post_summary(p)
+        item["saved_at"] = fmt_bj(saved.get(pid), "%Y-%m-%d %H:%M")
+        items.append(item)
+    return jsonify({"items": items, "total": len(items)})
+
+
+@api_bp.route("/post/<slug>/favorite", methods=["POST"])
+def favorite_toggle(slug):
+    """收藏 / 取消收藏。请求 JSON `{"action": "add" | "remove"}`（缺省 add）。"""
+    p = visible_posts_query().filter_by(slug=slug).first_or_404()
+    if not rate_limit(client_key("api_favorite"), limit=60, window=60):
+        return jsonify({"error": "操作过于频繁，请稍后再试"}), 429
+    data = request.get_json(silent=True) or {}
+    action = (data.get("action") or "add").strip()
+    from reader_actions import KIND_FAV, attach_cookie, record, remove
+    if action == "remove":
+        remove(KIND_FAV, p.id)
+        return jsonify({"ok": True, "favorited": False})
+    created, _r, is_new = record(KIND_FAV, p.id)
+    resp = jsonify({"ok": True, "favorited": True, "created": bool(created)})
+    return attach_cookie(resp, _r, is_new)
+
+
+# ---------- 分享记分（v7.4.0，接上 gamify 预留给 share 的积分） ----------
+@api_bp.route("/post/<slug>/share", methods=["POST"])
+def share(slug):
+    p = visible_posts_query().filter_by(slug=slug).first_or_404()
+    if not rate_limit(client_key("api_share"), limit=30, window=60):
+        return jsonify({"ok": True, "awarded": False, "points": 0})
+    from gamify import READER_COOKIE, READER_COOKIE_MAXAGE, award_interaction_info
+    info = award_interaction_info("share", p.id)
+    resp = jsonify({"ok": True, "awarded": info["awarded"], "points": info["points"]})
+    if info["token"]:
+        resp.set_cookie(READER_COOKIE, info["token"], max_age=READER_COOKIE_MAXAGE,
+                        httponly=True, samesite="Lax", path="/")
+    return resp
 
 # ---------- 评论提交 ----------
 # R114 审计：单条评论正文上限。超出即拒，不截断——截断会让用户
@@ -386,14 +467,15 @@ def comment(slug):
     # 嵌套回复：parent_id 必须属于同一篇文章，reply_to 默认取父评论作者
     parent_id = data.get("parent_id") or 0
     reply_to = (data.get("reply_to") or "").strip()
+    parent_row = None
     if parent_id:
-        parent = Comment.query.filter_by(id=parent_id, post_id=p.id).first()
-        if not parent:
+        parent_row = Comment.query.filter_by(id=parent_id, post_id=p.id).first()
+        if not parent_row:
             return jsonify({"error": "回复的评论不存在"}), 400
         if not reply_to:
-            reply_to = parent.author
+            reply_to = parent_row.author
     # 记录评论者 IP 属地与设备（属地缓存命中即返回，未命中后台线程稍后回填）
-    from utils import parse_device, setting_bool, notify_mentioned
+    from utils import parse_device, setting_bool, notify_mentioned, notify_reply
     ip = stats.client_ip()
     # 审核流：后台站点设置 comment_require_approval 优先于环境变量默认
     require_approval = setting_bool("comment_require_approval", current_app.config.get("COMMENT_REQUIRE_APPROVAL", False))
@@ -415,6 +497,10 @@ def comment(slug):
         pass
     # A4 站内 @ 通知：解析评论内容里 @username，给注册用户发通知
     notify_mentioned(content, f"/post/{p.slug}", author, post_id=p.id)
+    # v7.4.0 主动互动：被回复通知（只对**已审核/直接可见**的评论发——待审核内容
+    # 不该提前推给对方；走审核流的在 admin/comments.py 通过时补发，避免双发）
+    if parent_row is not None and c.approved:
+        notify_reply(parent_row.author, c.author, content, f"/post/{p.slug}#comments")
     resp = jsonify({"ok": True, "comment": _comment(c), "pending": require_approval})
     if _reader_cookie:
         resp.set_cookie(READER_COOKIE, _reader_cookie, max_age=READER_COOKIE_MAXAGE,

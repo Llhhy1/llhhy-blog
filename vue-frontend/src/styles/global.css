@@ -2929,3 +2929,14 @@ button.captcha-img:focus-visible {
   margin-right: 6px;
 }
 /* ==== v7.6.0 SITE LOGO END ================================================== */
+
+/* ==== v7.6.1 梦屿名片头像（配置了站点头像时用图片，否则仍是首字） ==========
+   与顶栏同一个 site_logo；圆形裁切跟随 .dream-avatar 的 84px 圆框。 */
+:root[data-layout="dream"] .dream-avatar .dream-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+/* ==== v7.6.1 DREAM AVATAR END ============================================== */

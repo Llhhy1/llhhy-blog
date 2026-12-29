@@ -19,7 +19,10 @@
       <div class="dream-shell">
         <aside class="dream-col dream-col-left" aria-label="站点名片">
           <section class="dream-card dream-profile">
-            <div class="dream-avatar" aria-hidden="true">{{ dreamAvatar }}</div>
+            <div class="dream-avatar" aria-hidden="true">
+              <img v-if="state.site.site_logo" class="dream-avatar-img" :src="state.site.site_logo" alt="" />
+              <template v-else>{{ dreamAvatar }}</template>
+            </div>
             <p class="dream-profile-name">{{ state.site.site_name || state.site.site_title || '我的博客' }}</p>
             <p class="dream-profile-bio">{{ state.site.site_description || '记录思考，分享知识' }}</p>
             <dl class="dream-profile-stats">

@@ -157,7 +157,8 @@ def test_feed_diag_page_renders_item_values(app, client):
 
 ADMIN_PAGES = [
     ("/admin/nav-entries", "外部入口"),
-    ("/admin/moments", "微动态"),
+    # v7.5.0：微动态彻底移除（/admin/moments 页面与 moment / moment_comment 两表已删），
+    # 列表里不再有它（同 v4.14.0 的游戏板块）。
     ("/admin/announcements", "公告"),
     ("/admin/seo", "收录控制台"),
     ("/admin/settings", "站点设置"),

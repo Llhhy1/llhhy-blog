@@ -40,7 +40,7 @@ import uuid
 from datetime import date, timedelta
 
 from models import (AuditLog, Announcement, BotBlock, Category, Comment, FriendLink, Guestbook,
-                    LinkApplication, Moment, Notification, Post, PostHistory, RecycleBin, Series,
+                    LinkApplication, Notification, Post, PostHistory, RecycleBin, Series,
                     Subscriber, Tag, User, VisitLog, db, ROLE_ADMIN, ROLE_SUPER, ROLE_USER)
 from utils import _sign_csrf
 from _time import utcnow
@@ -84,12 +84,11 @@ def _audit_count(action, target_id=None):
     return q.count()
 
 
-def _drop(pids=(), uids=(), cids=(), mids=(), rids=(), ips=(), links=(), note_users=()):
+def _drop(pids=(), uids=(), cids=(), rids=(), ips=(), links=(), note_users=()):
     """按 id 精确清理，绝不整表删除（同一测试库会被多个用例共用）。"""
     RecycleBin.query.filter(RecycleBin.id.in_(list(rids))).delete(synchronize_session=False)
     Post.query.filter(Post.id.in_(list(pids))).delete(synchronize_session=False)
     Comment.query.filter(Comment.id.in_(list(cids))).delete(synchronize_session=False)
-    Moment.query.filter(Moment.id.in_(list(mids))).delete(synchronize_session=False)
     LinkApplication.query.filter(LinkApplication.id.in_(list(links))).delete(
         synchronize_session=False)
     if note_users:
@@ -144,7 +143,7 @@ def test_普通用户进不了管理只读接口(app, client):
             for path in ("/api/mobile/overview", "/api/mobile/comments",
                          "/api/mobile/visit-logs", "/api/mobile/stats",
                          "/api/mobile/blocked", "/api/mobile/trash",
-                         "/api/mobile/moments", "/api/mobile/link-applications"):
+                         "/api/mobile/link-applications"):
                 assert client.get(path).status_code == 403, path
             assert client.get("/api/mobile/posts").status_code == 200
             # 通知是自己的数据，普通用户可读
@@ -163,21 +162,29 @@ def test_写接口缺_csrf_被全局闸门拦下(app, client):
     """
     with app.app_context():
         u = _mkuser()
+        aid = None
         try:
             _auth(client, u.id)
-            r = _req(client, "post", "/api/mobile/moment", tok=None,
-                     payload={"content": "没有 token 的动态"})
+            r = _req(client, "post", "/api/mobile/announcement", tok=None,
+                     payload={"content": "没有 token 的公告", "active": True})
             assert r.status_code == 403, r.get_json()
             assert "error" in (r.get_json() or {})
 
             tok = _auth(client, u.id)
-            r2 = _req(client, "post", "/api/mobile/moment", tok=tok,
-                      payload={"content": "带 token 的动态"})
+            r2 = _req(client, "post", "/api/mobile/announcement", tok=tok,
+                      payload={"content": "带 token 的公告", "active": True})
             assert r2.status_code == 201, r2.get_json()
-            mid = r2.get_json()["id"]
-            assert db.session.get(Moment, mid).content == "带 token 的动态"
+            aid = r2.get_json()["id"]
+            assert db.session.get(Announcement, aid).content == "带 token 的公告"
         finally:
-            _drop(mids=[mid] if r2.status_code == 201 else [], uids=[u.id])
+            # 公告自增 id 会被 SQLite 复用（同库里别的用例删过行）→ 连带清掉本用例写的审计，
+            # 否则后续用例新建的公告恰好拿到同一 id 时 _audit_count 会多出一条（v7.4.0 踩过的同类坑）。
+            if aid:
+                AuditLog.query.filter_by(action="mobile_ann_create", target_id=aid).delete(
+                    synchronize_session=False)
+                db.session.commit()
+            _drop_rows(anns=[aid] if aid else [])
+            _drop(uids=[u.id])
 
 
 def test_新前缀不抢既有路由(app, client):
@@ -705,32 +712,6 @@ def test_友链申请通过与拒绝(app, client):
                 synchronize_session=False)
             db.session.commit()
             _drop(uids=[u.id], links=ids)
-
-
-def test_微动态发布与删除(app, client):
-    with app.app_context():
-        u = _mkuser()
-        mid = None
-        try:
-            tok = _auth(client, u.id)
-            r = _req(client, "post", "/api/mobile/moment", tok=tok,
-                     payload={"content": "移动端发的微动态" + _uid()})
-            assert r.status_code == 201
-            mid = r.get_json()["id"]
-            assert db.session.get(Moment, mid).author_id == u.id
-
-            assert _req(client, "post", "/api/mobile/moment", tok=tok,
-                        payload={"content": "  "}).status_code == 400
-
-            listed = client.get("/api/mobile/moments?q=移动端发的微动态").get_json()
-            assert any(i["id"] == mid for i in listed["items"])
-
-            assert _req(client, "post", "/api/mobile/moment/%d/delete" % mid,
-                        tok=tok).status_code == 200
-            assert db.session.get(Moment, mid) is None
-            mid = None
-        finally:
-            _drop(mids=[mid] if mid else [], uids=[u.id])
 
 
 def test_统计接口给汇总与趋势(app, client):

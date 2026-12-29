@@ -10,6 +10,24 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.5.0（2026-12-29 · 移除微动态兼容层：7 条接口 + 后台页 + 两张空表）
+
+来源：站主问「既然微动态不要了，是不是不必保留接口兼容」→ 复核证据：`moment` / `moment_comment` 两表均 **0 行**；前端零引用；`www.llhhy.cn.log` 全量 247 条相关命中里，v7.2.0（12-27）之前带 `Referer: /square` 的是旧前端行为，之后只剩 curl×4、Baiduspider 渲染旧快照、无 Referer 的 Nexus 5 UA（都是爬虫 / 探测，无一条 POST）；`/api/mobile/moments` 全日志仅 1 次（10/13），`/api/mobile/*` 12 月整月 0 次。站主选「一次删干净（含空表）」。
+
+### 删除
+- **公开接口 4 条**（`myblog/api/social.py`）：`GET /api/moments`、`POST /api/moment`、`POST /api/moment/<mid>/like`、`POST /api/moment/<mid>/comment`；同文件保留 `GET /api/feed/circle`、`GET /api/social-accounts`（原 import 里的 `db` / `stats` 与 4 条路由一并清掉）。
+- **移动端接口 3 条**（`myblog/api/mobile.py`）：`GET /api/mobile/moments`、`POST /api/mobile/moment`、`POST /api/mobile/moment/<mid>/delete`，及 `_moment_json()`、models 导入里的 `Moment`。
+- **后台**：`myblog/admin/moments.py`（5 条路由）、`templates/admin/moments.html`、`moment_edit.html`、`admin/__init__.py` 的 `from . import moments`（菜单 v7.2.0 已撤，但 URL 直达仍能进）。
+- **服务层**：`api/common.py` 的 `_moment` / `_mcomment` 与 `Moment, MomentComment` 导入；`models.py` 的 `Moment` / `MomentComment`。
+- **数据表**：新增迁移 `f3b8d1c6a2e4_drop_moment_tables.py`（down_revision `e7a4c9d2b8f1`）：幂等 drop `moment_comment`、`moment`（先子后父）；downgrade 按原模型定义重建两张空表。线上表数 47 → 45。
+- **测试 / 文档**：删 `tests/test_moments_admin.py`；`test_square_retire_v720.py` 去掉「保留兼容」两条、只留前端形态；`test_diagnostics_v4110.py` 的 ADMIN_PAGES 去掉 `/admin/moments`；`test_api_mobile.py` 删「微动态发布与删除」、403 列表去 `/api/mobile/moments`、CSRF 用例改走 `/api/mobile/announcement`（并清掉该用例写入的审计，防 SQLite id 复用污染 `_audit_count`）、`_drop` 去 `mids` 参数；`API.md` 删 7 条并按新口径改计数（180 → 173；社交广场 6 → 2、移动端 74 → 71，`mobile.py` 66 → 63），示例中的 `/api/moments` / 「微动态发布 5 次/分钟」与模块树注释同步清掉。
+
+### 守卫与验证
+- 新增 `tests/test_moments_removal_v750.py`（7 条）：7 条路由不在 `url_map` 且公开请求 404、邻居接口（`/api/feed/circle`、`/api/social-accounts`、`/api/mobile/overview`）仍在、幽灵文件与 admin 导入已删、模型与序列化器已删、源码无残留路由定义、迁移 head `f3b8d1c6a2e4` 且 drop 两张表 + downgrade 重建、`API.md` 条目与计数同步。
+- 变异验证 4/4 红：回潮 `/api/moments` 路由 / 恢复 `moments.html` 空壳 / 迁移 drop 改错表名 / `models.py` 写回 `class Moment`（均已还原）。
+- 迁移实测（临时库）：`upgrade` 到 `f3b8d1c6a2e4` 后 `moment` / `moment_comment` 不存在；`downgrade e7a4c9d2b8f1` 重建两表（列与原模型一致）；再次 `upgrade` 幂等。全新库迁移到旧 head 时本无这两张表（迁移对全新库是 no-op）。
+- 全量：**1735 passed / 0 failed**（1 skipped）；ruff 0；`lint_debt.py` 256 基线；`check_i18n.py` 通过。前端源码无改动（不重建）；无新依赖；`gunicorn_conf.py` 未动；数据库删 2 张空表（head `e7a4c9d2b8f1` → `f3b8d1c6a2e4`）。
+
 ## v7.4.0（2026-12-29 · 主动互动闭环：回复通知 / 点赞与表情服务端去重 / 收藏稍后读 / 分享积分 / 读者榜 / 留言匿名）
 
 来源：站主问「现在有哪些功能，特别是主动互动环节」，盘点后暴露 6 处断点（评论被回复无通知、无收藏、点赞与表情不去重、积分榜无前台页、留言板前后端口径不一致、分享积分预留未接）→ 站主确认「全部都做」，并同意新增一张 `reader_action` 表（**只加新表、不改既有表**）。

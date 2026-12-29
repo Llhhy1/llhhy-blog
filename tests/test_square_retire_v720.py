@@ -1,18 +1,20 @@
 # -*- coding: utf-8 -*-
-"""v7.2.0 · 微动态轻撤（A 方案）守卫。
+"""v7.2.0 · 微动态轻撤（`/square` → 博客圈）守卫。
 
 线上 `/api/moments` 长期 total=0，微动态从未被使用；保留博客圈 RSS 聚合，
 把「广场」页收成「博客圈」，后台菜单同步撤掉微动态入口。
 
-本文件钉住四件事：
+本文件钉住前端形态（v7.2.0 起）：
 1. `/square` 只剩博客圈：不再有发布框 / 我的动态 / 动态卡 / 点赞评论，也不再请求微动态接口；
-2. 导航与面包屑改叫「博客圈」，i18n 补 circle、清理死键 square；
-3. 后台导航不再出现微动态入口，但**后台页面/接口/表/移动端接口原样保留**（兼容旧链接与调用）；
-4. 旧接口 `/api/moments` 仍可用（返回 200）。
+2. 导航与面包屑改叫「博客圈」，i18n 补 circle、清理死键 square；后台导航不再出现微动态入口。
+
+> v7.5.0 已把兼容层（4 条 `/api/moment*`、3 条 `/api/mobile/moment*`、`admin/moments.py`、
+> `Moment`/`MomentComment` 与两张空表）整体删除 —— 删除面由 `test_moments_removal_v750.py`
+> 守；本文件不再断言「保留兼容」。
 
 变异验证（改任一处必须变红）：
 - 把 `apiPost("/api/moment", …)` 加回 SquareView；把导航改回 `t('square')`；
-- 在 admin/base.html 恢复微动态菜单；删掉 social.py 的 `/moments` 路由。
+- 在 admin/base.html 恢复微动态菜单。
 """
 import re
 from pathlib import Path
@@ -22,11 +24,6 @@ SQ = ROOT / "vue-frontend" / "src" / "views" / "SquareView.vue"
 APP = ROOT / "vue-frontend" / "src" / "App.vue"
 STORE = ROOT / "vue-frontend" / "src" / "store.js"
 ADMIN_BASE = ROOT / "myblog" / "templates" / "admin" / "base.html"
-ADMIN_INIT = ROOT / "myblog" / "admin" / "__init__.py"
-ADMIN_MOMENTS_PY = ROOT / "myblog" / "admin" / "moments.py"
-SOCIAL_PY = ROOT / "myblog" / "api" / "social.py"
-MODELS = ROOT / "myblog" / "models.py"
-MOBILE = ROOT / "myblog" / "api" / "mobile.py"
 
 
 def _read(p):
@@ -60,21 +57,7 @@ def test_导航和面包屑改叫博客圈():
     assert '"square":' not in store, "死键 square 仍留在词典里"
 
 
-def test_后台移除微动态菜单但保留兼容():
+def test_后台导航不再有微动态入口():
     base = _read(ADMIN_BASE)
     assert "admin.moments" not in base, "后台导航仍有微动态入口"
     assert "微动态" not in base, "后台导航仍有微动态字样"
-    # 兼容面：后台路由、接口、表、移动端接口一个都不能少
-    assert ADMIN_MOMENTS_PY.exists(), "后台微动态页面被直接删掉（本次只撤菜单，不删代码）"
-    assert "from . import moments" in _read(ADMIN_INIT)
-    social = _read(SOCIAL_PY)
-    assert '"/moments"' in social and '"/moment"' in social
-    assert "class Moment(" in _read(MODELS) or "class Moment:" in _read(MODELS)
-    assert "/mobile/moments" in _read(MOBILE)
-
-
-def test_旧接口仍兼容返回200(client):
-    r = client.get("/api/moments")
-    assert r.status_code == 200, "旧微动态接口不应在轻撤后 404"
-    d = r.get_json()
-    assert isinstance(d, dict) and "items" in d

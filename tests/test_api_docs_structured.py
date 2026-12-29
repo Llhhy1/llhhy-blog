@@ -47,7 +47,8 @@ def test_结构化输出覆盖全部接口且字段齐全(app):
     assert spec["guides"] and spec["modules"]
     assert spec["counts"]["endpoints"] == sum(len(m["endpoints"]) for m in spec["modules"])
     assert spec["counts"]["documented"] == spec["counts"]["endpoints"] - spec["counts"]["auto_added"]
-    assert spec["counts"]["endpoints"] >= 192, "API.md 的接口条目不应在解析中丢失"
+    # v7.5.0 删除微动态 7 条接口后 196 → 188（另 1 条 auto 随之消失；此数只作「解析没丢条目」的下限）
+    assert spec["counts"]["endpoints"] >= 188, "API.md 的接口条目不应在解析中丢失"
 
     ids = []
     for m in spec["modules"]:

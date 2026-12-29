@@ -1005,6 +1005,18 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R194 · v7.5.0（移除微动态兼容层：7 条接口 + 后台页 + 两张空表）安全审查
+
+改动面：删除 `api/social.py` 4 条路由、`api/mobile.py` 3 条路由 + `_moment_json`、`admin/moments.py` + 2 模板 + `admin/__init__.py` 导入、`api/common.py::_moment/_mcomment`、`models.py::Moment/MomentComment`；新增迁移 `f3b8d1c6a2e4`（drop 两张空表）；测试与 `API.md` 同步；新增守卫 `tests/test_moments_removal_v750.py`（7 条）。
+
+| 维度 | 结论 |
+|---|---|
+| 攻击面 | **净减少**：删掉 4 个公开 / 登录可写的 JSON 端点（`POST /api/moment` 此前任何登录用户可写空表、无 UI 可见）与后台 5 条直接 URL 可达的路由；无新增端点、无新增权限面 |
+| 数据 / 迁移 | 仅删两张 0 行空表，不改既有表；迁移幂等、可 downgrade 重建空表；无数据损失 |
+| 残留引用 | 全库 grep 无 `Moment` / `_moment` / `/api/moment*` 残留（注释与历史文档除外）；守卫钉住 |
+| 兼容影响 | `/api/moments*`、`/api/mobile/moment*` 从此返回 404；前端自 v7.2.0 起零调用，日志无真实调用方（证据见 CHANGELOG v7.5.0） |
+| 依赖 / 配置 | 无新依赖、`gunicorn_conf.py` 未动 |
+
 ## R193 · v7.4.0（主动互动闭环：回复通知 / 点赞与表情去重 / 收藏 / 分享积分 / 留言匿名）安全审查
 
 改动面：新增 `models.ReaderAction` + 迁移 `e7a4c9d2b8f1`、`myblog/reader_actions.py`、`myblog/api/posts.py`（点赞去重 / 收藏 / 分享 / 详情 liked+favorited / 回复通知）、`myblog/api/reactions.py`（去重 + mine + POST 可见性校验）、`myblog/utils/web.py::notify_reply`、`myblog/admin/comments.py`（审核通过补发通知）、`myblog/gamify.py::award_interaction_info`；前端 `lib/favorites.js`、4 个组件、2 个新页面、路由 / 导航 / i18n / CSS 段；新增守卫 `tests/test_interactions_v740.py`（16 条）。

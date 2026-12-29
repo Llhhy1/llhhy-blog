@@ -57,7 +57,7 @@ from flask import current_app, jsonify, request, url_for
 from sqlalchemy import func
 
 from models import (Announcement, BotBlock, Category, Comment, FriendLink, Guestbook,
-                    LinkApplication, Moment, Notification, Post, PostHistory, RecycleBin,
+                    LinkApplication, Notification, Post, PostHistory, RecycleBin,
                     Series, Subscriber, Tag, User, VisitLog, db)
 from utils import client_key, fmt_bj, rate_limit
 from _time import utcnow
@@ -236,17 +236,6 @@ def _link_application_json(a):
         "status": a.status or "pending", "reviewer": a.reviewer or "",
         "review_note": a.review_note or "",
         "created_at": _iso(a.created_at), "reviewed_at": _iso(a.reviewed_at),
-    }
-
-
-def _moment_json(m):
-    return {
-        "id": m.id,
-        "author": m.author.username if m.author else "匿名",
-        "content": m.content,
-        "created_at": _iso(m.created_at),
-        "likes": m.likes or 0,
-        "comment_count": m.comments.count(),
     }
 
 
@@ -859,58 +848,6 @@ def mobile_stats():
         days = request.args.get("days", 30, type=int) or 30
         out["trend"] = stats.compute_trend(max(1, min(90, days)))
     return jsonify(out)
-
-
-# ---------------------------------------------------------------- 微动态
-
-
-@api_bp.route("/mobile/moments")
-def mobile_moments():
-    """微动态列表（含评论数，便于手机上先看有没有人回复）。"""
-    user, deny = _role(admin=True)
-    if deny:
-        return deny
-    page, per_page = _page_args()
-    q = Moment.query
-    kw = (request.args.get("q") or "").strip()
-    if kw:
-        q = q.filter(Moment.content.ilike(f"%{kw}%"))
-    return _paged(q.order_by(Moment.created_at.desc()), page, per_page, _moment_json)
-
-
-@api_bp.route("/mobile/moment", methods=["POST"])
-def mobile_moment_create():
-    """发微动态（登录即可，与前台 `/api/moment` 同一权限位、同一限流强度）。"""
-    user, deny = _role()
-    if deny:
-        return deny
-    blocked = _limit("moment_create", 5)
-    if blocked:
-        return blocked
-    content = (_body().get("content") or "").strip()
-    if not content:
-        return jsonify({"error": "内容不能为空"}), 400
-    m = Moment(content=content, author_id=user.id)
-    db.session.add(m)
-    db.session.commit()
-    log_audit("mobile_moment", "moment", m.id, "移动端发微动态", user=user)
-    return jsonify({"ok": True, "id": m.id}), 201
-
-
-@api_bp.route("/mobile/moment/<int:mid>/delete", methods=["POST"])
-def mobile_moment_delete(mid):
-    """删除微动态（级联删其评论，与后台 `delete_moment` 同行为）。"""
-    user, deny = _role(admin=True)
-    if deny:
-        return deny
-    m = db.session.get(Moment, mid)
-    if not m:
-        return jsonify({"error": "动态不存在"}), 404
-    preview = (m.content or "")[:40]
-    db.session.delete(m)
-    db.session.commit()
-    log_audit("mobile_del_moment", "moment", mid, f"移动端删除微动态：{preview}", user=user)
-    return jsonify({"ok": True, "deleted": True})
 
 
 # ---------------------------------------------------------------- 友链申请

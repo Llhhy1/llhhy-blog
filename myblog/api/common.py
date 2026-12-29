@@ -54,7 +54,7 @@ _VER_CHECK_CACHE = {"ts": 0, "latest": ""}
 
 from models import (  # noqa: F401  见上方「刻意保留的再导出」说明
     db, Post, Category, Tag, Comment, FriendLink, Setting, User, ROLE_USER,
-    Moment, MomentComment, SocialAccount, Series, Announcement, Guestbook, Subscriber, Notification,
+    SocialAccount, Series, Announcement, Guestbook, Subscriber, Notification,
     ReadLog, visible_posts_query, LinkApplication, AuditLog, PostHistory, RecycleBin, PostTag)
 from utils import (  # noqa: F401
     render_markdown, clean_html, render_post_html,
@@ -299,27 +299,6 @@ def _current_user():
     if not uid:
         return None
     return db.session.get(User, uid)
-
-
-def _moment(m):
-    return {
-        "id": m.id,
-        "author": m.author.username if m.author else "匿名",
-        "content": m.content,
-        "created_at": fmt_bj(m.created_at, "%Y-%m-%d %H:%M"),
-        "likes": m.likes,
-        "comments": [_mcomment(c) for c in m.comments.order_by(MomentComment.created_at.asc())],
-    }
-
-
-def _mcomment(c):
-    return {
-        "id": c.id,
-        "author": c.author,
-        "content": c.content,
-        "created_at": fmt_bj(c.created_at, "%Y-%m-%d %H:%M"),
-        "region": c.region or "",
-    }
 
 
 def find_spam_hit(content):

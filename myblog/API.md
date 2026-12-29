@@ -1,8 +1,8 @@
 # llhhy-blog API 文档
 
-> 版本：**v7.4.0**（2026-12-29 同步：主动互动闭环 —— 新增 `POST /api/post/<slug>/share`、`POST /api/post/<slug>/favorite`、`GET /api/favorites`；`POST /api/post/<slug>/like` 按读者去重并返回 `liked`；`GET /api/post/<slug>` 增加 `liked` / `favorited`；`GET /api/comments/reactions` 增加 `mine`、`POST /api/comments/<int:cid>/reactions` 按读者去重并返回 `on`；评论被回复给注册用户发站内通知）
+> 版本：**v7.5.0**（2026-12-29 同步：**移除微动态兼容层** —— 删除 `GET /api/moments`、`POST /api/moment`、`POST /api/moment/<int:mid>/like`、`POST /api/moment/<int:mid>/comment` 与移动端 `GET /api/mobile/moments`、`POST /api/mobile/moment`、`POST /api/mobile/moment/<int:mid>/delete` 共 7 条接口；接口总数 180 → 173；`moment` / `moment_comment` 两张空表随迁移 `f3b8d1c6a2e4` 删除）
 >
-> 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **180 条**）与后台页面调用的
+> 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **173 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
 > 共用这些接口；你也可以用它们定制自己的客户端、App 或第三方应用。
 >
@@ -18,13 +18,13 @@
 - [站点信息 /site](#站点信息-site)（4 条）
 - [文章 /posts](#文章-posts)（20 条）
 - [统计 /stats](#统计-stats)（8 条）
-- [社交广场 /social](#社交广场-social)（6 条）
+- [社交广场 /social](#社交广场-social)（2 条）
 - [专题 /series](#专题-series)（2 条）
 - [留言墙 /guestbook](#留言墙-guestbook)（3 条）
 - [邮件订阅 /subscribe](#邮件订阅-subscribe)（2 条）
 - [站内通知 /notifications](#站内通知-notifications)（3 条）
 - [实时推送 /realtime](#实时推送-realtime)（1 条）
-- [移动端管理 /mobile](#移动端管理-mobile)（74 条）
+- [移动端管理 /mobile](#移动端管理-mobile)（71 条）
 - [相册 /album](#相册-album)（2 条）
 - [公开媒体 /media](#公开媒体-media)（3 条）
 - [AI 摘要 /ai](#ai-摘要-ai)（2 条）
@@ -102,14 +102,14 @@
 |------|----------|
 | `?page=N&per_page=M` | `/api/mobile/*` 绝大多数列表接口（`per_page` 默认 15~20，上限 100） |
 | `?page=N&size=M` | `/api/albums`、`/api/media/list`、`/admin/albums/media-picker`（`size` 上限 24~60） |
-| `?page=N`（每页固定 20） | `/api/moments`、`/api/guestbook` |
+| `?page=N`（每页固定 20） | `/api/guestbook` |
 | 服务端配置决定 | `/api/posts`（`POSTS_PER_PAGE`，默认 8，**不接受 `per_page` 参数**） |
 | 不分页 | `/api/categories`、`/api/tags`、`/api/series`、`/api/archive` 等 |
 
 ### 6. 限流
 
 部分接口有限流（`utils.rate_limit`），超限返回 `429`。常见阈值：登录/注册 10 次/分钟、
-微动态发布 5 次/分钟、留言与评论 10 次/分钟、点赞 20 次/分钟、搜索记录 120 次/小时、
+留言与评论 10 次/分钟、点赞 20 次/分钟、搜索记录 120 次/小时、
 阅读记录 60 次/分钟、访客上报 30 次/分钟。部分接口超限**不报错**，只返回 `200`
 并附 `"skipped": true`（如 `/api/stats/visit`、`/api/stats/read`）。
 
@@ -145,7 +145,7 @@ myblog/
 │   ├── site.py          # 站点信息/友链/公告
 │   ├── posts.py         # 文章/分类/标签/归档/评论/搜索/RSS
 │   ├── stats.py         # 访问统计埋点与汇总
-│   ├── social.py        # 微动态/圈子/社交账号
+│   ├── social.py        # 博客圈/社交账号
 │   ├── series.py        # 文章专题
 │   ├── guestbook.py     # 留言墙
 │   ├── subscribe.py     # 邮件订阅/退订
@@ -364,15 +364,7 @@ myblog/
 
 ## 社交广场 /social
 
-本模块共 6 条接口（微动态列表/发布/点赞/评论、博客圈 RSS 聚合、作者社交账号墙）。
-
-### `GET /api/moments` — 微动态列表
-
-- 鉴权：公开
-- 说明：微动态按时间倒序分页返回（每页固定 20 条）
-- 请求：`?page=<页码>`（默认 1）
-- 成功：`200 {"items": [{"id", "author", "content", "created_at", "likes", "comments": [...]}], "page": 1, "pages": 3, "total": 42}`
-- 失败：无
+本模块共 2 条接口（博客圈 RSS 聚合、作者社交账号墙）。
 
 ### `GET /api/feed/circle` — 博客圈 RSS 聚合
 
@@ -389,30 +381,6 @@ myblog/
 - 请求：无
 - 成功：`200 [{"id": 1, "platform": "github", "handle": "...", "url": "..."}]`
 - 失败：无
-
-### `POST /api/moment` — 发布微动态
-
-- 鉴权：登录（需 CSRF Token；20 次/分钟限流）
-- 说明：发布一条纯文本微动态（前端渲染时转义防 XSS）
-- 请求：body JSON 或 form — `content`（非空且不超过 500 字）
-- 成功：`201 {"ok": true, "moment": {"id", "author", "content", "created_at", "likes", "comments"}}`
-- 失败：`400 {"error": "动态内容不能为空"}`、`400 {"error": "动态最多 500 字"}`、`401 {"error": "请先登录"}`、`429 {"error": "操作过于频繁，请稍后再试"}`
-
-### `POST /api/moment/<int:mid>/like` — 微动态点赞
-
-- 鉴权：公开（需 CSRF Token；同动态 20 次/分钟限流）
-- 说明：给微动态点赞计数 +1
-- 请求：路径参数 `mid`（动态 id）
-- 成功：`200 {"likes": 12}`
-- 失败：`404 {"error": "页面或资源不存在"}`（动态不存在）；超限时不报错，直接返回当前点赞数 `200 {"likes": 12}`
-
-### `POST /api/moment/<int:mid>/comment` — 微动态评论
-
-- 鉴权：公开（需 CSRF Token；10 次/分钟限流）
-- 说明：给微动态发表评论；已登录自动用用户名作昵称，否则需在请求体带 `author`
-- 请求：路径参数 `mid`（动态 id）；body JSON 或 form — `content`（不超过 500 字）、`author`（未登录时必填）
-- 成功：`201 {"ok": true, "comment": {"id", "author", "content", "created_at", "region"}}`
-- 失败：`400 {"error": "昵称和评论内容不能为空"}`、`400 {"error": "评论最多 500 字"}`、`404 {"error": "页面或资源不存在"}`、`429 {"error": "评论过于频繁，请稍后再试"}`
 
 该模块源码位置：`myblog/api/social.py`
 
@@ -992,7 +960,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 
 ## 移动端管理 /mobile
 
-本模块共 **74 条**接口（`myblog/api/mobile.py` 66 条 + `myblog/api/mobile_ops.py` 8 条），
+本模块共 **71 条**接口（`myblog/api/mobile.py` 63 条 + `myblog/api/mobile_ops.py` 8 条），
 是后台管理能力的 JSON 版，供 App / 脚本调用。
 
 > **本组通用约定**
@@ -1406,32 +1374,6 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 - 请求：路径参数 `aid`；无 query / body
 - 成功：`200 {"ok": true}`
 - 失败：`401 {"error": "请先登录"}` / `403 {"error": "需要管理员权限"}` / `404 {"error": "公告不存在"}` / `403 {"error": "CSRF 校验失败，请刷新页面后重试"}` / `429 {"error": "操作过于频繁，请稍后再试"}`（20 次/分钟）
-
-**微动态**
-
-### `GET /api/mobile/moments` — 微动态列表
-
-- 鉴权：管理员（超管亦可）
-- 说明：微动态列表，含评论数
-- 请求：query `?q=`（正文关键词）、`?page=N`、`?per_page=N`（默认 20，上限 100）
-- 成功：`200 {"items": [{"id", "author", "content", "created_at", "likes", "comment_count"}], "total": N, "page": P, "pages": P}`
-- 失败：`401 {"error": "请先登录"}` / `403 {"error": "需要管理员权限"}`
-
-### `POST /api/mobile/moment` — 发微动态
-
-- 鉴权：登录
-- 说明：发表一条微动态，与前台 `/api/moment` 同一权限位、同一限流强度
-- 请求：body `{"content": "..."}`
-- 成功：`201 {"ok": true, "id": N}`
-- 失败：`401 {"error": "请先登录"}` / `400 {"error": "内容不能为空"}` / `403 {"error": "CSRF 校验失败，请刷新页面后重试"}` / `429 {"error": "操作过于频繁，请稍后再试"}`（5 次/分钟）
-
-### `POST /api/mobile/moment/<int:mid>/delete` — 删除微动态
-
-- 鉴权：管理员（超管亦可）
-- 说明：删除微动态，级联删除其下评论
-- 请求：路径参数 `mid`；无 query / body
-- 成功：`200 {"ok": true, "deleted": true}`
-- 失败：`401 {"error": "请先登录"}` / `403 {"error": "需要管理员权限"}` / `404 {"error": "动态不存在"}` / `403 {"error": "CSRF 校验失败，请刷新页面后重试"}`
 
 **订阅者**
 

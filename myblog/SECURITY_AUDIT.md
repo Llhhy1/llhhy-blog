@@ -1005,6 +1005,18 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R195 · v7.6.0（主题中心重做 + 站点形象）安全审查
+
+改动面：新增 `themes.safe_logo_url()`、`POST /admin/theme-center/profile`（`admin/theme_center.py`）、`/api/site` 增加 `site_logo`；重写 `templates/admin/theme_center.html`；前台 `App.vue` 顶栏 / 抽屉渲染头像 + `global.css` v7.6.0 段；新增守卫 `tests/test_theme_center_redesign_v760.py`（10 条）。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 新路由 `@super_required`（未登录 / 普通管理员 403），走全局 CSRF 闸（表单隐藏域 `csrf_token`）；写 Setting 同名键（与站点设置同口径） |
+| XSS / 注入 | `site_logo` 写侧与读侧各洗一次（只认 `/static/uploads/` 相对路径，拒 `..` `?` `#` `\` 与超长），`/api/site` 下发前再过 `safe_logo_url`、脏值回空 → 前台 `v-if` 不渲染 `<img>`；昵称 / 简介在后台模板走 Jinja 自动转义、在前台走 Vue 文本插值 |
+| 外链 / 隐私 | 头像不允许外链（与壁纸同口径）：否则每个访客浏览器都会向第三方发请求（IP / UA 泄漏） |
+| 审计 / 回滚 | 保存前 `config_rollback.snapshot_settings`（可从配置变更历史回滚）；写 `log_audit("theme", target="更新站点形象", ...)` |
+| 兼容 | 站点设置里 `site_name` / `site_description` 原入口不变；未设头像时前台与旧版逐字一致 |
+
 ## R194 · v7.5.0（移除微动态兼容层：7 条接口 + 后台页 + 两张空表）安全审查
 
 改动面：删除 `api/social.py` 4 条路由、`api/mobile.py` 3 条路由 + `_moment_json`、`admin/moments.py` + 2 模板 + `admin/__init__.py` 导入、`api/common.py::_moment/_mcomment`、`models.py::Moment/MomentComment`；新增迁移 `f3b8d1c6a2e4`（drop 两张空表）；测试与 `API.md` 同步；新增守卫 `tests/test_moments_removal_v750.py`（7 条）。

@@ -2908,3 +2908,24 @@ button.captcha-img:focus-visible {
   font-size: var(--type-meta, 14px);
 }
 /* ==== v7.4.0 ACTIONS END ===================================================== */
+
+/* ==== v7.6.0 站点头像（前台顶栏 + 抽屉） =====================================
+   site_logo 由 /api/site 下发（只认 /static/uploads/ 相对路径，见 themes.safe_logo_url）。
+   没有设置头像时 v-if 不渲染，顶栏保持原来的纯文字站名。 */
+.logo .logo-img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -5px;
+  margin-right: 6px;
+}
+.drawer-logo .logo-img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -4px;
+  margin-right: 6px;
+}
+/* ==== v7.6.0 SITE LOGO END ================================================== */

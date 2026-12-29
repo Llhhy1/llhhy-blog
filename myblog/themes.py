@@ -169,6 +169,23 @@ def validate_accent(raw):
     return None, "主题色必须是 #rgb 或 #rrggbb 十六进制格式"
 
 
+def safe_logo_url(raw):
+    """站点头像 / Logo（Setting.site_logo，v7.6.0）：只认本站媒体库相对路径。
+
+    为什么只认 ``/static/uploads/``（与首屏壁纸 ``api/theme.py::_safe_wp_url`` 同口径）：
+    头像会进前台每个页面的 ``<img src>``（顶栏 + 手机抽屉）与后台预览。允许任意外链，
+    等于让每个访客的浏览器替站主向第三方发一次请求（暴露 IP / UA）；而历史数据、
+    备份还原或直接改库可能塞进 ``javascript:`` / ``data:`` 之类的脏值。
+    非法一律返回空串 —— 前台回落为「纯文字站名」，绝不输出脏 src。
+    """
+    s = (raw or "").strip()
+    if not s or len(s) > 300:
+        return ""
+    if ".." in s or "?" in s or "#" in s or "\\" in s:
+        return ""
+    return s if s.startswith("/static/uploads/") else ""
+
+
 def sanitize_theme_tokens(raw):
     """把用户提供的 token 字典过滤成「白名单键 + 合法值」。
 

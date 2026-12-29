@@ -1,233 +1,312 @@
 {% extends "admin/base.html" %}
 {% block title %}主题中心{% endblock %}
 {% block content %}
-  <h1 class="page-title">🎨 主题中心</h1>
-  <p style="color:var(--text-muted,#6b7280);margin:0 0 18px;max-width:760px;">
-    一键套用精心调配的主题包，亮色与暗色由 OKLCH 色彩空间自动推导、协调配套。
-    也可导出当前主题 JSON、导入自定义主题，打造独一无二的视觉。
+  <div class="page-head">
+    <h1 class="page-title">🎨 主题中心</h1>
+    <div class="page-head-actions tc-rollback">
+      <span id="tcPrevLabel">上一套外观：暂无</span>
+      <button type="button" class="btn small ghost" id="tcRollbackBtn" disabled>↩ 一键回滚</button>
+    </div>
+  </div>
+  <p class="page-desc">
+    常用三件事：<a href="#tc-brand">改头像 / 站名</a> ·
+    <a href="#tc-themes">换主题</a> ·
+    <a href="#tc-adv">高级设置</a>（壁纸、自定义配色、主题库、导入导出）。
+    换主题会自动留一份外观快照，右上角「一键回滚」可还原。
   </p>
 
-  <!-- 当前主题 -->
-  <div class="tc-current">
-    <div>
-      <span class="tc-current-label">当前主题</span>
-      <strong id="tcCurrentName">{{ current.pack_id or 'default' }}</strong>
-    </div>
-    <div class="tc-swatches" id="tcCurrentSwatches">
-      {% for k in ['accent','bg','surface','text','border'] %}
-        <span class="tc-sw" title="{{ k }}" style="background:{{ current.light.get(k, '#ccc') }};"></span>
-      {% endfor %}
-    </div>
-    <button type="button" class="btn" id="tcExportBtn">导出当前主题 JSON</button>
-  </div>
-
-  <!-- 首页壁纸（v4.5.0）：首屏满屏大图，标题与联系方式叠加其上 -->
-  <div class="tc-wall">
-    <h3>首页壁纸（首屏大图）</h3>
-    <p style="color:var(--text-muted,#6b7280);font-size:var(--type-sm, 13px);margin:0 0 14px;max-width:760px;">
-      启用后首页顶部铺满整屏壁纸，站点标题与联系方式图标叠加在遮罩之上，
-      向下滚动即进入文章列表。建议用 1920×1080 以上的横图；
-      暗色模式留空则沿用亮色壁纸。
-    </p>
-    <div class="wp-row">
-      <div class="wp-slot">
-        <span class="wp-label">亮色模式壁纸</span>
-        <img class="wp-prev" id="wpPrevLight" alt="">
-        <div class="wp-btns">
-          <button type="button" class="btn" data-wppick="light">选择图片</button>
-          <button type="button" class="btn ghost" data-wplib="light">📁 从媒体库选</button>
-          <button type="button" class="btn ghost" data-wpclear="light">清除</button>
+  {# ============ 当前外观摘要 ============ #}
+  <div class="card tc-summary">
+    <div class="card-body tc-summary-body">
+      <div class="tc-summary-id">
+        <span class="tc-ava" aria-hidden="true">{% if logo_url %}<img src="{{ logo_url }}" alt="">{% else %}{{ (settings.site_name or settings.site_title or '博')[0] }}{% endif %}</span>
+        <div class="tc-summary-txt">
+          <strong>{{ settings.site_name or settings.site_title or '我的博客' }}</strong>
+          <span class="tc-en">{{ settings.site_description or '（还没有写站点简介）' }}</span>
         </div>
-        <input type="file" id="wpFileLight" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       </div>
-      <div class="wp-slot">
-        <span class="wp-label">暗色模式壁纸（可留空）</span>
-        <img class="wp-prev" id="wpPrevDark" alt="">
-        <div class="wp-btns">
-          <button type="button" class="btn" data-wppick="dark">选择图片</button>
-          <button type="button" class="btn ghost" data-wplib="dark">📁 从媒体库选</button>
-          <button type="button" class="btn ghost" data-wpclear="dark">清除</button>
+      <div class="tc-summary-theme">
+        <span class="tc-current-label">当前主题</span>
+        <strong id="tcCurrentName">{{ active_name }}</strong>
+        <div class="tc-swatches" id="tcCurrentSwatches">
+          {% for k in ['accent','bg','surface','text','border'] %}
+            <span class="tc-sw" title="{{ k }}" style="background:{{ current.light.get(k, '#ccc') }};"></span>
+          {% endfor %}
         </div>
-        <input type="file" id="wpFileDark" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       </div>
-    </div>
-    <div class="wp-ctl">
-      <label class="wp-check"><input type="checkbox" id="wpEnabled"> 启用壁纸</label>
-      <label class="wp-range">遮罩强度
-        <input type="range" id="wpOverlay" min="0" max="0.8" step="0.05">
-        <span id="wpOverlayVal">0.35</span>
-      </label>
-      <button type="button" class="btn" id="wpSaveBtn">保存壁纸设置</button>
-      <span id="wpMsg" class="tc-msg"></span>
-    </div>
-
-    <!-- v4.7.4：媒体库选择面板。壁纸原本只能靠本地文件上传，每次换图都要把
-         同一张图再传一遍；这里直接引用媒体库里已有的文件（同一个
-         /static/uploads/ 命名空间，后端 _safe_wp_url 直接接受）。
-         清单由后端 collect_media() 渲染，与媒体库页同一实现。 -->
-    <div class="wp-lib" id="wpLib" hidden>
-      <div class="wp-lib-head">
-        <span id="wpLibTitle">从媒体库选择</span>
-        <button type="button" class="btn ghost" id="wpLibClose">关闭</button>
-      </div>
-      {% if media %}
-      <div class="wp-lib-grid">
-        {% for it in media %}
-        <button type="button" class="wp-lib-item" data-url="{{ it.url }}" data-name="{{ it.name }}" title="{{ it.name }}">
-          <img src="{{ it.url }}" alt="{{ it.name }}" loading="lazy">
-        </button>
-        {% endfor %}
-      </div>
-      {% else %}
-      <p class="muted">媒体库还没有图片。先到「🖼️ 媒体库」上传一张，或用上面的「选择图片」。</p>
-      {% endif %}
     </div>
   </div>
 
-  <!-- v5.5.0 主题包：纯 JSON 分发，除颜色外还带布局 / 章节配色 / 动效 -->
-  {% if bundles %}
-  <div class="tc-custom" style="margin-bottom:22px;">
-    <h3>主题包（含布局）</h3>
-    <p style="color:var(--text-muted,#6b7280);font-size:var(--type-sm, 13px);max-width:760px;">
-      主题包是 <code>myblog/theme_packs/*.json</code> 里的一份纯声明式配置，除颜色外还能定义
-      整站背景、布局、卡片形态与动效。部署本系统的人往该目录放一份合法 JSON 即可拥有自己的主题，
-      无需改 Python 源码。应用主题包会退出下面的「预设 / 自定义」，反之亦然。
-    </p>
+  {# ============ ① 站点形象：头像 / 昵称 / 简介 ============ #}
+  <div class="card" id="tc-brand">
+    <div class="card-head">
+      <h2 class="card-title">① 站点形象</h2>
+      <span class="tag tag-flat">头像 · 昵称 · 简介</span>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('admin.theme_center_profile') }}">
+        {{ csrf_input() }}
+        <div class="tc-brand">
+          <div class="tc-brand-ava">
+            <div class="tc-ava-big" id="logoPreview">
+              <img id="logoImg" src="{{ logo_url }}" alt="站点头像预览" {% if not logo_url %}hidden{% endif %}>
+              <span id="logoFallback" {% if logo_url %}hidden{% endif %}>{{ (settings.site_name or settings.site_title or '博')[0] }}</span>
+            </div>
+            <div class="tc-ava-btns">
+              <button type="button" class="btn small" id="logoPick">上传头像</button>
+              <button type="button" class="btn small ghost" id="logoLibBtn">📁 从媒体库选</button>
+              <button type="button" class="btn small ghost" id="logoClear">清除</button>
+            </div>
+            <input type="hidden" name="site_logo" id="siteLogo" value="{{ logo_url }}">
+            <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            <p class="field-hint">显示在前台顶栏站名左侧与手机抽屉里。建议正方形 ≥256×256，只接受本站媒体库图片。</p>
+            <span id="logoMsg" class="tc-msg" role="status" aria-live="polite"></span>
+            <div class="wp-lib" id="logoLib" hidden>
+              <div class="wp-lib-head">
+                <span>从媒体库选头像</span>
+                <button type="button" class="btn small ghost" id="logoLibClose">关闭</button>
+              </div>
+              {% if media %}
+              <div class="wp-lib-grid">
+                {% for it in media %}
+                <button type="button" class="wp-lib-item" data-logo-url="{{ it.url }}" title="{{ it.name }}">
+                  <img src="{{ it.url }}" alt="{{ it.name }}" loading="lazy">
+                </button>
+                {% endfor %}
+              </div>
+              {% else %}
+              <p class="muted">媒体库还没有图片。先到「🖼️ 媒体库」上传一张，或用上面的「上传头像」。</p>
+              {% endif %}
+            </div>
+          </div>
+          <div class="tc-brand-fields">
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="tcSiteName">站点昵称</label>
+                <input id="tcSiteName" type="text" name="site_name" value="{{ settings.site_name or settings.site_title }}" maxlength="80" placeholder="例如：大帅的博客">
+                <p class="field-hint">前台顶栏、浏览器标签页、分享卡片与后台左上角显示的名字。</p>
+              </div>
+              <div class="field">
+                <label class="field-label" for="tcSiteDesc">一句话简介</label>
+                <input id="tcSiteDesc" type="text" name="site_description" value="{{ settings.site_description }}" maxlength="300" placeholder="例如：记录 AI、代码与生活。">
+                <p class="field-hint">搜索引擎摘要与分享卡片描述用。</p>
+              </div>
+            </div>
+            <div class="tc-brand-save">
+              <button type="submit" class="btn">保存站点形象</button>
+              <span class="field-hint">保存后刷新前台即可看到。更多外观项（主题色、圆角、字号、自定义 CSS）在
+                <a href="{{ url_for('admin.settings') }}">站点设置 → ② 外观与主题</a>。</span>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# ============ ② 换主题 ============ #}
+  <div id="tc-themes" class="tc-sec">
+    <div class="tc-sec-head">
+      <h2 class="tc-sec-title">② 换主题</h2>
+      <span class="tc-hint">点一下立即生效，可一键回滚。「布局主题包」连整站版式一起换；「配色预设」只换颜色。</span>
+    </div>
+
+    {% if bundles %}
+    <h3 class="tc-sub">布局主题包（含版式）</h3>
     <div class="tc-grid">
       {% for b in bundles %}
-      <div class="tc-card">
+      <div class="tc-card{% if active_bundle_id == b.id %} tc-card-on{% endif %}">
         <div class="tc-prev" style="--accent:{{ b.accent }};--bg:{{ b.swatch }};--surface:{{ b.swatch }};--text:#f2efe6;--border:#3a4541;--muted:#b9c2bc;">
           <div class="tc-prev-bar"><span class="tc-dot"></span><span class="tc-prev-title">{{ b.name }}</span></div>
           <div class="tc-prev-card">
             <div class="tc-prev-h"></div>
             <div class="tc-prev-line"></div>
             <div class="tc-prev-line short"></div>
-            <button class="tc-prev-btn" type="button">卷一 · 新章</button>
+            <span class="tc-prev-btn">卷一</span>
           </div>
         </div>
         <div class="tc-meta">
-          <strong>{{ b.name }}</strong>
-          <span class="tc-en">{{ b.en }} · v{{ b.version }}</span>
+          <div class="tc-name-row">
+            <strong>{{ b.name }}</strong>
+            {% if active_bundle_id == b.id %}<span class="tag tag-up">当前</span>{% endif %}
+          </div>
+          <span class="tc-en">{{ b.en }} · v{{ b.version }}{% if b.source %} · {{ b.source }}{% endif %}</span>
           <p class="tc-desc">{{ b.desc }}</p>
           <div class="tc-tags">
-            <span class="tc-tag">{{ b.layout }}</span>
+            <span class="tc-tag">布局 · {{ b.layout }}</span>
             {% for t in b.tags %}<span class="tc-tag">{{ t }}</span>{% endfor %}
           </div>
-          {% if b.source %}<p class="tc-desc" style="font-size:var(--type-2xs, 11px);opacity:.75;">{{ b.source }}</p>{% endif %}
           <button type="button" class="btn tc-apply-bundle" data-bundle="{{ b.id }}">
-            {% if active_bundle_id == b.id %}已应用 · 重新应用{% else %}应用此主题包{% endif %}
+            {% if active_bundle_id == b.id %}当前使用 · 重新应用{% else %}应用这个主题{% endif %}
           </button>
         </div>
       </div>
       {% endfor %}
     </div>
-  </div>
-  {% endif %}
+    {% endif %}
 
-  <!-- v5.5.0 ②③：主题工坊（可视化定制）+ 主题市场（自建/导入/内置统一管理）。
-       预览 iframe 指向本站真实前台，而不是手写一份「等价」的静态示意 ——
-       手搓预览会掩盖 DOM 层级与 CSS 特异性问题（本项目踩过）。 -->
-  <div class="tc-ws" id="tcWs">
-    <div class="tc-ws-head">
-      <h3>主题工坊 · 定制我的主题</h3>
-      <div class="tc-rollback">
-        <span id="tcPrevLabel">上一套外观：暂无</span>
-        <button type="button" class="btn ghost" id="tcRollbackBtn">↩ 一键回滚</button>
+    <h3 class="tc-sub">配色预设（只换颜色）</h3>
+    <div class="tc-grid">
+      {% for p in presets %}
+      <div class="tc-card{% if not active_bundle_id and current.pack_id == p.id %} tc-card-on{% endif %}">
+        <div class="tc-prev" style="--accent:{{ p.light.accent }};--bg:{{ p.light.bg }};--surface:{{ p.light.surface }};--text:{{ p.light.text }};--border:{{ p.light.border }};--muted:{{ p.light.text_muted }};">
+          <div class="tc-prev-bar"><span class="tc-dot"></span><span class="tc-prev-title">{{ p.name }}</span></div>
+          <div class="tc-prev-card">
+            <div class="tc-prev-h"></div>
+            <div class="tc-prev-line"></div>
+            <div class="tc-prev-line short"></div>
+            <span class="tc-prev-btn">按钮</span>
+          </div>
+        </div>
+        <div class="tc-meta">
+          <div class="tc-name-row">
+            <strong>{{ p.name }}</strong>
+            {% if not active_bundle_id and current.pack_id == p.id %}<span class="tag tag-up">当前</span>{% endif %}
+          </div>
+          <span class="tc-en">{{ p.en }}</span>
+          <p class="tc-desc">{{ p.desc }}</p>
+          <div class="tc-tags">
+            {% for t in p.tags %}<span class="tc-tag">{{ t }}</span>{% endfor %}
+          </div>
+          <button type="button" class="btn tc-apply" data-pack="{{ p.id }}" data-name="{{ p.name }}">应用此主题</button>
+        </div>
       </div>
+      {% endfor %}
     </div>
-    <p class="tc-hint">
-      调好配色与版面后点「保存并应用」，右侧就是本站真实首页（不是模拟图）。
-      每次切换前会自动留一份外观快照，不满意点「一键回滚」即可还原；回滚后再点一次可以反悔。
-    </p>
-    <div class="tc-ws-grid">
-      <div class="tc-ws-form">
-        <label class="tc-field">以此主题为起点
-          <select id="wsBase"></select>
+    <p id="tcMsg" class="tc-msg" role="status" aria-live="polite"></p>
+  </div>
+
+  {# ============ ③ 高级设置（默认折叠） ============ #}
+  <details class="tc-adv" id="tc-adv">
+    <summary>③ 高级设置 —— 首页壁纸 · 自定义配色 · 主题库 · JSON 导入导出</summary>
+    <p class="tc-hint">日常不用动这里。想要首屏满屏壁纸、深度改配色与版式、管理导入的主题包，再展开。</p>
+
+    {# ---- 首页壁纸（v4.5.0 / v4.7.4 媒体库选择） ---- #}
+    <div class="tc-wall" id="tc-wall">
+      <h3>首页壁纸（首屏大图）</h3>
+      <p class="tc-hint">启用后首页顶部铺满整屏壁纸，标题与联系方式叠加在遮罩之上。建议 1920×1080 以上的横图；暗色模式留空则沿用亮色壁纸。</p>
+      <div class="wp-row">
+        <div class="wp-slot">
+          <span class="wp-label">亮色模式壁纸</span>
+          <img class="wp-prev" id="wpPrevLight" alt="">
+          <div class="wp-btns">
+            <button type="button" class="btn small" data-wppick="light">选择图片</button>
+            <button type="button" class="btn small ghost" data-wplib="light">📁 从媒体库选</button>
+            <button type="button" class="btn small ghost" data-wpclear="light">清除</button>
+          </div>
+          <input type="file" id="wpFileLight" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        </div>
+        <div class="wp-slot">
+          <span class="wp-label">暗色模式壁纸（可留空）</span>
+          <img class="wp-prev" id="wpPrevDark" alt="">
+          <div class="wp-btns">
+            <button type="button" class="btn small" data-wppick="dark">选择图片</button>
+            <button type="button" class="btn small ghost" data-wplib="dark">📁 从媒体库选</button>
+            <button type="button" class="btn small ghost" data-wpclear="dark">清除</button>
+          </div>
+          <input type="file" id="wpFileDark" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        </div>
+      </div>
+      <div class="wp-ctl">
+        <label class="wp-check"><input type="checkbox" id="wpEnabled"> 启用壁纸</label>
+        <label class="wp-range">遮罩强度
+          <input type="range" id="wpOverlay" min="0" max="0.8" step="0.05">
+          <span id="wpOverlayVal">0.35</span>
         </label>
-        <div id="wsFields"></div>
-        <div class="tc-ws-actions">
-          <button type="button" class="btn ghost" id="wsSaveBtn">仅保存为主题</button>
-          <button type="button" class="btn" id="wsApplyBtn">保存并应用（可回滚）</button>
-          <button type="button" class="btn ghost" id="wsExportBtn">导出 JSON</button>
-        </div>
-        <div id="wsMsg" class="tc-msg"></div>
+        <button type="button" class="btn" id="wpSaveBtn">保存壁纸设置</button>
+        <span id="wpMsg" class="tc-msg" role="status" aria-live="polite"></span>
       </div>
-      <div class="tc-ws-preview">
-        <div class="tc-ws-preview-head">
-          <strong>真实前台预览</strong>
-          <input type="text" id="wsPreviewUrl" aria-label="预览地址" value="/">
-          <button type="button" class="btn ghost" id="wsReloadBtn">刷新预览</button>
+      <div class="wp-lib" id="wpLib" hidden>
+        <div class="wp-lib-head">
+          <span id="wpLibTitle">从媒体库选择</span>
+          <button type="button" class="btn small ghost" id="wpLibClose">关闭</button>
         </div>
-        <iframe id="wsFrame" title="本站前台预览" src="about:blank"></iframe>
-        <p class="tc-hint">预览地址默认 <code>/</code>（与后台同源），子目录部署可改成实际前台路径；
-          填其它域名时可能被站点 CSP 的 <code>frame-src 'self'</code> 拦下，属预期行为。
-          预览页会跳过统计代码注入，避免后台看一眼就多计一次 PV。</p>
+        {% if media %}
+        <div class="wp-lib-grid">
+          {% for it in media %}
+          <button type="button" class="wp-lib-item" data-url="{{ it.url }}" data-name="{{ it.name }}" title="{{ it.name }}">
+            <img src="{{ it.url }}" alt="{{ it.name }}" loading="lazy">
+          </button>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">媒体库还没有图片。先到「🖼️ 媒体库」上传一张，或用上面的「选择图片」。</p>
+        {% endif %}
       </div>
     </div>
-  </div>
 
-  <div class="tc-market">
-    <div class="tc-ws-head">
-      <h3>主题市场 · 我的主题库</h3>
-      <span id="tcMarketCount" class="tc-en"></span>
+    {# ---- 主题工坊：可视化调色 / 版式 + 真实前台预览 ---- #}
+    <div class="tc-ws" id="tcWs">
+      <div class="tc-ws-head">
+        <h3>自定义配色与版式（主题工坊）</h3>
+      </div>
+      <p class="tc-hint">
+        以某个主题为起点微调配色 / 版式，右侧是本站真实前台（不是模拟图）。调好点「保存并应用」；
+        保存会另存为新主题（内置包只读）。每次切换前会自动留快照，可一键回滚。
+      </p>
+      <div class="tc-ws-grid">
+        <div class="tc-ws-form">
+          <label class="tc-field">以此主题为起点
+            <select id="wsBase"></select>
+          </label>
+          <div id="wsFields"></div>
+          <div class="tc-ws-actions">
+            <button type="button" class="btn ghost" id="wsSaveBtn">仅保存为主题</button>
+            <button type="button" class="btn" id="wsApplyBtn">保存并应用（可回滚）</button>
+            <button type="button" class="btn ghost" id="wsExportBtn">导出 JSON</button>
+          </div>
+          <div id="wsMsg" class="tc-msg" role="status" aria-live="polite"></div>
+        </div>
+        <div class="tc-ws-preview">
+          <div class="tc-ws-preview-head">
+            <strong>真实前台预览</strong>
+            <input type="text" id="wsPreviewUrl" aria-label="预览地址" value="/">
+            <button type="button" class="btn small ghost" id="wsReloadBtn">刷新预览</button>
+          </div>
+          <iframe id="wsFrame" title="本站前台预览" src="about:blank"></iframe>
+          <p class="tc-hint">预览地址默认 <code>/</code>；填其它域名可能被站点 CSP 的 <code>frame-src 'self'</code> 拦下（属预期）。预览页会跳过统计代码注入。</p>
+        </div>
+      </div>
     </div>
-    <p class="tc-hint">
-      内置主题包由部署包分发（只读）；在工坊里保存的、以及从 JSON 导入的都存进本站主题库。
-      <strong>第三方导入包会强制禁用自定义 CSS</strong>，颜色、字体与版面照常可用。
-    </p>
-    <div class="tc-grid" id="tcMarketGrid"></div>
-    <div class="tc-import">
-      <h4>导入第三方主题包 JSON</h4>
-      <textarea id="tcImportBundle" rows="6" spellcheck="false"
-                aria-label="第三方主题包 JSON"
-                style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;"
-                placeholder='粘贴一份主题包 JSON（schema: 1），导入后不会应用'></textarea>
+
+    {# ---- 我的主题库（内置 + 自建 + 导入） ---- #}
+    <div class="tc-market" id="tcMarket">
+      <div class="tc-ws-head">
+        <h3>我的主题库</h3>
+        <span id="tcMarketCount" class="tc-en"></span>
+      </div>
+      <p class="tc-hint">
+        内置主题包由部署包分发（只读，可「复制副本」后修改）；在工坊里保存的、以及从 JSON 导入的都存进这里。
+        <strong>第三方导入包会强制禁用自定义 CSS</strong>，颜色、字体与版面照常可用。
+      </p>
+      <div class="tc-grid" id="tcMarketGrid"></div>
+      <div class="tc-import">
+        <h4>导入第三方主题包 JSON</h4>
+        <textarea id="tcImportBundle" rows="5" spellcheck="false"
+                  aria-label="第三方主题包 JSON"
+                  style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;"
+                  placeholder='粘贴一份主题包 JSON（schema: 1），导入后不会自动应用'></textarea>
+        <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn" id="tcImportBundleBtn">导入到主题库</button>
+          <span id="tcMarketMsg" class="tc-msg"></span>
+        </div>
+      </div>
+    </div>
+
+    {# ---- 自定义主题 JSON（旧接口保留） ---- #}
+    <div class="tc-custom" id="tcJsonBox">
+      <h3>自定义主题 JSON</h3>
+      <p class="tc-hint">
+        格式：<code>{"light": {"accent":"#xxxxxx", ...}, "dark": {...}}</code>；省略 <code>dark</code> 时由 OKLCH 自动推导。
+      </p>
+      <textarea id="tcJson" rows="7" spellcheck="false" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;"></textarea>
       <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-        <button type="button" class="btn" id="tcImportBundleBtn">导入到主题库</button>
-        <span id="tcMarketMsg" class="tc-msg"></span>
+        <button type="button" class="btn" id="tcImportBtn">导入并应用</button>
+        <button type="button" class="btn ghost" id="tcExportBtn">读取当前主题</button>
+        <button type="button" class="btn ghost" id="tcCopyBtn">复制 JSON</button>
+        <span id="tcMsg2" class="tc-msg" role="status" aria-live="polite"></span>
       </div>
     </div>
-  </div>
-
-  <!-- 预设包网格 -->
-  <div class="tc-grid">
-    {% for p in presets %}
-    <div class="tc-card">
-      <div class="tc-prev" style="--accent:{{ p.light.accent }};--bg:{{ p.light.bg }};--surface:{{ p.light.surface }};--text:{{ p.light.text }};--border:{{ p.light.border }};--muted:{{ p.light.text_muted }};">
-        <div class="tc-prev-bar"><span class="tc-dot"></span><span class="tc-prev-title">{{ p.name }}</span></div>
-        <div class="tc-prev-card">
-          <div class="tc-prev-h"></div>
-          <div class="tc-prev-line"></div>
-          <div class="tc-prev-line short"></div>
-          <button class="tc-prev-btn" type="button">主要按钮</button>
-        </div>
-      </div>
-      <div class="tc-meta">
-        <strong>{{ p.name }}</strong>
-        <span class="tc-en">{{ p.en }}</span>
-        <p class="tc-desc">{{ p.desc }}</p>
-        <div class="tc-tags">
-          {% for t in p.tags %}<span class="tc-tag">{{ t }}</span>{% endfor %}
-        </div>
-        <button type="button" class="btn tc-apply" data-pack="{{ p.id }}">应用此主题</button>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-
-  <!-- 自定义主题 JSON -->
-  <div class="tc-custom">
-    <h3>自定义主题（导入 / 导出 JSON）</h3>
-    <p style="color:var(--text-muted,#6b7280);font-size:var(--type-sm, 13px);">
-      格式：<code>{"light": {"accent":"#xxxxxx", ...}, "dark": {...}}</code>；省略 <code>dark</code> 时由 OKLCH 自动推导。
-    </p>
-    <textarea id="tcJson" rows="8" spellcheck="false" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;"></textarea>
-    <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
-      <button type="button" class="btn" id="tcImportBtn">导入并应用</button>
-      <button type="button" class="btn ghost" id="tcCopyBtn">复制 JSON</button>
-      <span id="tcMsg" class="tc-msg"></span>
-    </div>
-  </div>
+  </details>
 
   <script>
   (function () {
@@ -238,6 +317,7 @@
     var msg = document.getElementById('tcMsg');
 
     function showMsg(text, ok) {
+      if (!msg) return;
       msg.textContent = text;
       msg.style.color = ok ? 'var(--success,#188038)' : 'var(--danger,#e5484d)';
       setTimeout(function () { msg.textContent = ''; }, 4000);
@@ -251,8 +331,8 @@
       }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); });
     }
 
-    function refreshCurrent(theme) {
-      currentName.textContent = theme.pack_id || 'custom';
+    function refreshCurrent(theme, displayName) {
+      currentName.textContent = displayName || theme.pack_id || 'custom';
       currentSw.innerHTML = '';
       ['accent','bg','surface','text','border'].forEach(function (k) {
         var s = document.createElement('span');
@@ -267,13 +347,57 @@
     // 初始填充导出框（当前主题）
     jsonEl.value = JSON.stringify({ light: {{ current.light | tojson }}, dark: {{ current.dark | tojson }} }, null, 2);
 
+    // ---------- v7.6.0 站点形象：头像上传 / 媒体库选 / 清除 ----------
+    var logoInput = document.getElementById('siteLogo');
+    var logoImg = document.getElementById('logoImg');
+    var logoFallback = document.getElementById('logoFallback');
+    var logoMsg = document.getElementById('logoMsg');
+    var logoLib = document.getElementById('logoLib');
+    var logoFile = document.getElementById('logoFile');
+
+    function showLogoMsg(text, ok) {
+      if (!logoMsg) return;
+      logoMsg.textContent = text;
+      logoMsg.style.color = ok ? 'var(--success,#188038)' : 'var(--danger,#e5484d)';
+      setTimeout(function () { logoMsg.textContent = ''; }, 4500);
+    }
+    function renderLogo(url) {
+      if (url) { logoImg.src = url; logoImg.hidden = false; logoFallback.hidden = true; }
+      else { logoImg.removeAttribute('src'); logoImg.hidden = true; logoFallback.hidden = false; }
+    }
+    document.getElementById('logoPick').addEventListener('click', function () { logoFile.click(); });
+    logoFile.addEventListener('change', function () {
+      if (!logoFile.files || !logoFile.files[0]) return;
+      uploadImage(logoFile.files[0], function (url) {
+        logoInput.value = url;
+        renderLogo(url);
+        showLogoMsg('头像已上传，记得点「保存站点形象」', true);
+      }, showLogoMsg);
+      logoFile.value = '';
+    });
+    document.getElementById('logoLibBtn').addEventListener('click', function () { logoLib.hidden = false; });
+    document.getElementById('logoLibClose').addEventListener('click', function () { logoLib.hidden = true; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-logo-url]'), function (it) {
+      it.addEventListener('click', function () {
+        var url = it.getAttribute('data-logo-url') || '';
+        logoInput.value = url;
+        renderLogo(url);
+        logoLib.hidden = true;
+        showLogoMsg('已从媒体库选头像，记得点「保存站点形象」', true);
+      });
+    });
+    document.getElementById('logoClear').addEventListener('click', function () {
+      logoInput.value = '';
+      renderLogo('');
+      showLogoMsg('已清除头像，保存后生效', true);
+    });
+
     // ---------- v4.5.0 首页壁纸 ----------
     var wp = { enabled: false, light: '', dark: '', overlay: 0.35 };
     var wpEnabled = document.getElementById('wpEnabled');
     var wpOverlay = document.getElementById('wpOverlay');
     var wpOverlayVal = document.getElementById('wpOverlayVal');
     var wpMsg = document.getElementById('wpMsg');
-    // v4.7.4：媒体库选择面板
     var wpLib = document.getElementById('wpLib');
     var wpLibClose = document.getElementById('wpLibClose');
     var wpLibTitle = document.getElementById('wpLibTitle');
@@ -298,7 +422,7 @@
       setTimeout(function () { wpMsg.textContent = ''; }, 4000);
     }
 
-    function uploadImage(file, cb) {
+    function uploadImage(file, cb, onErr) {
       var fd = new FormData();
       fd.append('file', file);
       fetch('/admin/upload', {
@@ -309,8 +433,8 @@
         return r.json().then(function (d) { return { ok: r.ok, d: d }; });
       }).then(function (res) {
         if (res.ok && res.d && res.d.url) cb(res.d.url);
-        else showWpMsg((res.d && res.d.error) || '上传失败', false);
-      }).catch(function () { showWpMsg('上传失败：网络错误', false); });
+        else (onErr || showWpMsg)((res.d && res.d.error) || '上传失败', false);
+      }).catch(function () { (onErr || showWpMsg)('上传失败：网络错误', false); });
     }
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-wppick]'), function (btn) {
@@ -325,7 +449,6 @@
         renderWp();
       });
     });
-    // v4.7.4：从媒体库选（不再重新上传同一张图）
     Array.prototype.forEach.call(document.querySelectorAll('[data-wplib]'), function (btn) {
       btn.addEventListener('click', function () {
         wpLibTarget = btn.getAttribute('data-wplib');
@@ -337,7 +460,7 @@
     if (wpLibClose) {
       wpLibClose.addEventListener('click', function () { wpLib.hidden = true; });
     }
-    Array.prototype.forEach.call(document.querySelectorAll('.wp-lib-item'), function (it) {
+    Array.prototype.forEach.call(document.querySelectorAll('#wpLib .wp-lib-item'), function (it) {
       it.addEventListener('click', function () {
         wp[wpLibTarget] = it.getAttribute('data-url');
         renderWp();
@@ -383,7 +506,7 @@
       if (d.wallpaper) { wp = d.wallpaper; renderWp(); }
     }).catch(function () {});
 
-    // ---------- v5.5.0 ②③：主题工坊 / 主题市场 ----------
+    // ---------- v5.5.0 主题工坊 / 我的主题库 ----------
     var LIB = { builtins: [], items: [], active_id: '', prev: null, limits: {} };
     var EDIT = null, EDIT_ID = '', EDIT_ORIGIN = '', EDIT_OVERWRITE = '', currentBaseId = '';
     var wsBase = document.getElementById('wsBase');
@@ -575,6 +698,8 @@
       if (!silent) {
         showWs('已载入「' + EDIT.name + '」；' +
           (EDIT_OVERWRITE ? '保存会覆盖这套主题' : '保存会另存为一套新主题'), true);
+        var adv = document.getElementById('tc-adv');
+        if (adv && !adv.open) adv.open = true;
         document.getElementById('tcWs').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
@@ -621,7 +746,6 @@
       // 卡片缩略图要用具体样式属性上色，**不能写 CSS 变量**：后台 admin 的配色
       // 单一真相源是 myblog/static/tokens.css，一旦在这里以变量方式注入颜色，
       // 就等于把前台主题注入带进后台，对比度守卫的口径都会失效。
-      // inline 具体属性只作用于这张卡片、不继承。
       prev.style.backgroundColor = pal.ink || light.bg || '#f7f8fa';
       var bar = el('div', 'tc-prev-bar');
       var dot = el('span', 'tc-dot');
@@ -758,11 +882,11 @@
       if (EDIT) downloadJson(EDIT, (EDIT.id || 'theme') + '.json');
     });
     document.getElementById('wsReloadBtn').addEventListener('click', reloadFrame);
-    document.getElementById('tcRollbackBtn').addEventListener('click', function () {
+    rollbackBtn.addEventListener('click', function () {
       postJson('/api/theme/library', { action: 'rollback' }).then(function (res) {
-        if (res.ok) { reloadFrame(); loadLibrary(); showWs('已回滚到：' + res.d.label, true); }
-        else showWs(res.d.error || '回滚失败', false);
-      }).catch(function () { showWs('回滚失败：网络错误', false); });
+        if (res.ok) { reloadFrame(); loadLibrary(); showMsg('已回滚到：' + res.d.label, true); }
+        else showMsg(res.d.error || '回滚失败', false);
+      }).catch(function () { showMsg('回滚失败：网络错误', false); });
     });
     document.getElementById('tcImportBundleBtn').addEventListener('click', function () {
       var raw = document.getElementById('tcImportBundle').value.trim();
@@ -787,17 +911,20 @@
     });
     loadLibrary().then(function () { reloadFrame(); });
 
-    // 应用预设
+    // 应用预设（点一下立即生效）
     Array.prototype.forEach.call(document.querySelectorAll('.tc-apply'), function (btn) {
       btn.addEventListener('click', function () {
         applyAxios({ pack_id: btn.getAttribute('data-pack') }).then(function (res) {
-          if (res.ok) { refreshCurrent(res.d); showMsg('已应用：' + btn.getAttribute('data-pack'), true); }
-          else { showMsg(res.d.error || '应用失败', false); }
+          if (res.ok) {
+            refreshCurrent(res.d, btn.getAttribute('data-name'));
+            showMsg('已应用「' + btn.getAttribute('data-name') + '」', true);
+            window.setTimeout(function () { window.location.reload(); }, 600);
+          } else { showMsg(res.d.error || '应用失败', false); }
         }).catch(function () { showMsg('网络错误', false); });
       });
     });
 
-    // v5.5.0 应用主题包：成功后整页刷新，让布局预览与「当前主题」都同步
+    // 应用布局主题包：成功后整页刷新，让版式与「当前主题」同步
     Array.prototype.forEach.call(document.querySelectorAll('.tc-apply-bundle'), function (btn) {
       btn.addEventListener('click', function () {
         btn.disabled = true;
@@ -808,14 +935,14 @@
       });
     });
 
-    // 导出按钮：重新拉取当前主题填入框
+    // 读取当前主题到 JSON 框
     document.getElementById('tcExportBtn').addEventListener('click', function () {
       fetch('/api/theme').then(function (r) { return r.json(); }).then(function (d) {
         return fetch('/api/site').then(function (r2) { return r2.json(); }).then(function (s) {
           refreshCurrent({ pack_id: s.theme_pack, light: s.theme_tokens, dark: s.theme_dark_tokens });
-          showMsg('已导出当前主题到文本框', true);
+          showMsg('已读取当前主题到文本框（在高级设置里）', true);
         });
-      }).catch(function () { showMsg('导出失败', false); });
+      }).catch(function () { showMsg('读取失败', false); });
     });
 
     // 复制
@@ -832,7 +959,7 @@
       var obj;
       try { obj = JSON.parse(raw); } catch (e) { showMsg('JSON 解析失败：' + e.message, false); return; }
       applyAxios({ custom: obj }).then(function (res) {
-        if (res.ok) { refreshCurrent(res.d); showMsg('已应用自定义主题', true); }
+        if (res.ok) { refreshCurrent(res.d, '自定义配色'); showMsg('已应用自定义主题', true); }
         else { showMsg(res.d.error || '应用失败', false); }
       }).catch(function () { showMsg('网络错误', false); });
     });
@@ -840,15 +967,54 @@
   </script>
 
   <style>
-    .tc-current { display:flex; align-items:center; gap:16px; flex-wrap:wrap;
-      background:var(--surface,#fff); border:1px solid var(--border,#ececec); border-radius:14px;
-      padding:14px 16px; margin-bottom:18px; }
-    .tc-current-label { color:var(--text-muted,#6b7280); font-size:var(--type-sm, 13px); margin-right:8px; }
+    /* ---- 通用 ---- */
+    .tc-rollback { display:flex; align-items:center; gap:10px; font-size:var(--type-xs, 12px);
+      color:var(--text-muted,#6b7280); }
+    .tc-msg { font-size:var(--type-sm, 13px); align-self:center; }
+    .tc-en { color:var(--text-muted,#9aa0a6); font-size:var(--type-xs, 12px); }
+    .tc-hint { font-size:var(--type-xs, 12px); color:var(--text-muted,#6b7280);
+      line-height:var(--leading-base, 1.65); margin:0 0 14px; }
+    .btn.ghost { background:transparent; border:1px solid var(--border-strong,#d9dde3); color:var(--text,#2c2c2c); }
+
+    /* ---- 顶部：当前外观摘要 ---- */
+    .tc-summary { margin-bottom:16px; }
+    .tc-summary-body { display:flex; align-items:center; justify-content:space-between;
+      gap:16px; flex-wrap:wrap; }
+    .tc-summary-id { display:flex; align-items:center; gap:12px; min-width:0; }
+    .tc-summary-txt { display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .tc-summary-txt strong { font-size:var(--type-lg, 18px); }
+    .tc-summary-theme { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .tc-current-label { color:var(--text-muted,#6b7280); font-size:var(--type-sm, 13px); }
+    .tc-ava { width:44px; height:44px; border-radius:50%; overflow:hidden; flex:0 0 44px;
+      display:inline-flex; align-items:center; justify-content:center;
+      background:var(--accent,#196ddd); color:var(--on-accent,#fff);
+      font-size:var(--type-lg, 18px); font-weight:600; }
+    .tc-ava img { width:100%; height:100%; object-fit:cover; display:block; }
     .tc-swatches { display:flex; gap:6px; }
     .tc-sw { width:22px; height:22px; border-radius:6px; border:1px solid rgba(0,0,0,.1); display:inline-block; }
-    .tc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px,1fr)); gap:16px; }
+
+    /* ---- ① 站点形象 ---- */
+    .tc-brand { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+    .tc-brand-ava { flex:0 0 176px; display:flex; flex-direction:column; gap:8px; }
+    .tc-brand-fields { flex:1 1 320px; min-width:0; }
+    .tc-ava-big { width:120px; height:120px; border-radius:50%; overflow:hidden;
+      display:flex; align-items:center; justify-content:center;
+      background:var(--accent,#196ddd); color:var(--on-accent,#fff);
+      font-size:var(--type-display, 44px); font-weight:600; }
+    .tc-ava-big img { width:100%; height:100%; object-fit:cover; display:block; }
+    .tc-ava-btns { display:flex; gap:6px; flex-wrap:wrap; }
+    .tc-brand-save { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px; }
+
+    /* ---- ② 换主题 ---- */
+    .tc-sec { margin:22px 0 0; }
+    .tc-sec-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
+    .tc-sec-title { margin:0; font-size:var(--type-xlg, 20px); }
+    .tc-sub { margin:14px 0 10px; font-size:var(--type-meta, 14px); color:var(--text-muted,#6b7280); }
+    .tc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr)); gap:16px; }
     .tc-card { background:var(--surface,#fff); border:1px solid var(--border,#ececec); border-radius:14px; overflow:hidden;
       display:flex; flex-direction:column; }
+    .tc-card-on { border-color:var(--accent,#196ddd); box-shadow:0 0 0 2px var(--accent,#196ddd) inset; }
+    .tc-name-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .tc-prev { padding:12px; background:var(--bg,#f7f8fa); color:var(--text,#2c2c2c); font-family:var(--font-sans,sans-serif); }
     .tc-prev-bar { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
     .tc-dot { width:12px; height:12px; border-radius:50%; background:var(--accent,#196ddd); }
@@ -857,60 +1023,29 @@
     .tc-prev-h { height:8px; width:60%; background:var(--text,#2c2c2c); border-radius:4px; opacity:.85; margin-bottom:8px; }
     .tc-prev-line { height:6px; background:var(--muted,#9aa0a6); border-radius:4px; margin:6px 0; }
     .tc-prev-line.short { width:75%; }
-    .tc-prev-btn { margin-top:10px; border:0; background:var(--accent,#196ddd); color:#fff;
-      padding:7px 14px; border-radius:999px; font-size:var(--type-sm, 13px); cursor:pointer; }
+    .tc-prev-btn { display:inline-block; margin-top:10px; border:0; background:var(--accent,#196ddd); color:#fff;
+      padding:7px 14px; border-radius:999px; font-size:var(--type-sm, 13px); }
     .tc-meta { padding:12px 14px 16px; display:flex; flex-direction:column; gap:6px; }
-    .tc-en { color:var(--text-muted,#9aa0a6); font-size:var(--type-xs, 12px); }
     .tc-desc { color:var(--text-muted,#6b7280); font-size:var(--type-sm, 13px); margin:2px 0; }
     .tc-tags { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px; }
     .tc-tag { font-size:var(--type-2xs, 11px); background:var(--surface-2,#f4f6f8); color:var(--text-muted,#6b7280);
       border-radius:999px; padding:2px 9px; }
-    .tc-apply { margin-top:auto; }
-    .tc-custom { margin-top:24px; background:var(--surface,#fff); border:1px solid var(--border,#ececec);
-      border-radius:14px; padding:16px; }
-    .tc-custom h3 { margin:0 0 8px; }
-    .tc-msg { font-size:var(--type-sm, 13px); align-self:center; }
-    .btn.ghost { background:transparent; border:1px solid var(--border-strong,#d9dde3); color:var(--text,#2c2c2c); }
-    /* v4.5.0 首页壁纸配置区 */
-    .tc-wall { margin:0 0 22px; background:var(--surface,#fff); border:1px solid var(--border,#ececec);
-      border-radius:14px; padding:16px; }
-    .tc-wall h3 { margin:0 0 6px; }
-    .wp-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
-    .wp-slot { display:flex; flex-direction:column; gap:8px; }
-    .wp-label { font-size:var(--type-sm, 13px); color:var(--text-muted,#6b7280); }
-    .wp-prev { display:block; width:100%; aspect-ratio:16/9; object-fit:cover;
-      border:1px solid var(--border,#ececec); border-radius:10px; background:var(--bg,#f7f8fa); }
-    .wp-prev:not(.has) { display:flex; align-items:center; justify-content:center;
-      color:var(--text-muted,#9aa0a6); font-size:var(--type-sm, 13px); }
-    .wp-prev:not(.has)::after { content:'尚未设置'; }
-    .wp-btns { display:flex; gap:8px; flex-wrap:wrap; }
-    /* v4.7.4：媒体库选择面板 */
-    .wp-lib { margin-top:12px; padding:12px; border:1px solid var(--border,#ececec);
-      border-radius:12px; background:var(--bg,#f7f8fa); }
-    .wp-lib[hidden] { display:none; }
-    .wp-lib-head { display:flex; align-items:center; justify-content:space-between;
-      margin-bottom:10px; font-size:var(--type-sm, 13px); color:var(--text-muted,#6b7280); }
-    .wp-lib-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px;
-      max-height:320px; overflow-y:auto; }
-    .wp-lib-item { padding:0; border:1px solid var(--border,#ececec); border-radius:8px;
-      overflow:hidden; cursor:pointer; background:#fff; line-height:var(--leading-none, 0); }
-    .wp-lib-item:hover { border-color:var(--accent,#196ddd); }
-    .wp-lib-item img { width:100%; aspect-ratio:16/10; object-fit:cover; display:block; }
-    .wp-ctl { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:16px; }
-    .wp-check, .wp-range { display:flex; align-items:center; gap:6px; font-size:var(--type-sm, 13px);
-      color:var(--text-muted,#6b7280); }
-    .wp-range input[type=range] { width:150px; }
-    /* v5.5.0 ②③ 主题工坊 / 主题市场 */
-    .tc-ws, .tc-market { margin:24px 0; background:var(--surface,#fff);
+    .tc-apply, .tc-apply-bundle { margin-top:auto; }
+    .tc-card-btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .tc-card-btns .btn { font-size:var(--type-xs, 12px); padding:5px 9px; }
+
+    /* ---- ③ 高级设置（折叠） ---- */
+    .tc-adv { margin:24px 0 0; background:var(--surface,#fff); border:1px solid var(--border,#ececec);
+      border-radius:14px; padding:0 16px; }
+    .tc-adv > summary { cursor:pointer; padding:14px 0; font-weight:600; font-size:var(--type-meta, 14px); }
+    .tc-adv[open] { padding-bottom:16px; }
+    .tc-ws, .tc-market, .tc-custom, .tc-wall { margin:14px 0; background:var(--surface,#fff);
       border:1px solid var(--border,#ececec); border-radius:14px; padding:16px; }
     .tc-ws-head { display:flex; align-items:center; justify-content:space-between;
       gap:12px; flex-wrap:wrap; margin-bottom:8px; }
-    .tc-ws-head h3 { margin:0; }
-    .tc-rollback { display:flex; align-items:center; gap:10px; font-size:var(--type-xs, 12px);
-      color:var(--text-muted,#6b7280); }
-    .tc-hint { font-size:var(--type-xs, 12px); color:var(--text-muted,#6b7280); line-height:var(--leading-base, 1.65); margin:0 0 14px; }
-    .tc-ws-grid { display:grid; grid-template-columns:minmax(300px,420px) minmax(0,1fr); gap:16px; }
-    @media (max-width:1100px) { .tc-ws-grid { grid-template-columns:minmax(0,1fr); } }
+    .tc-ws-head h3, .tc-wall h3, .tc-custom h3 { margin:0 0 6px; }
+    .tc-custom h3 { margin-bottom:8px; }
+    .tc-ws-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:16px; }
     .tc-field { display:flex; flex-direction:column; gap:6px; font-size:var(--type-sm, 13px);
       color:var(--text-muted,#6b7280); margin-bottom:12px; }
     .tc-field select, .tc-f input[type=text], .tc-f input[type=number], .tc-f select,
@@ -933,11 +1068,35 @@
     .tc-ws-preview-head { display:flex; align-items:center; gap:8px; font-size:var(--type-sm, 13px); }
     .tc-ws-preview-head strong { white-space:nowrap; }
     .tc-ws-preview-head input { flex:1 1 auto; min-width:110px; }
-    .tc-ws-preview iframe { width:100%; height:660px; border:1px solid var(--border,#ececec);
+    .tc-ws-preview iframe { width:100%; height:600px; border:1px solid var(--border,#ececec);
       border-radius:10px; background:#fff; }
-    .tc-card-btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-    .tc-card-btns .btn { font-size:var(--type-xs, 12px); padding:5px 9px; }
     .tc-import { margin-top:18px; padding-top:14px; border-top:1px solid var(--border,#ececec); }
     .tc-import h4 { margin:0 0 8px; font-size:var(--type-meta, 14px); }
+
+    /* ---- 首页壁纸（v4.5.0 / v4.7.4 媒体库选择） ---- */
+    .wp-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+    .wp-slot { display:flex; flex-direction:column; gap:8px; }
+    .wp-label { font-size:var(--type-sm, 13px); color:var(--text-muted,#6b7280); }
+    .wp-prev { display:block; width:100%; aspect-ratio:16/9; object-fit:cover;
+      border:1px solid var(--border,#ececec); border-radius:10px; background:var(--bg,#f7f8fa); }
+    .wp-prev:not(.has) { display:flex; align-items:center; justify-content:center;
+      color:var(--text-muted,#9aa0a6); font-size:var(--type-sm, 13px); }
+    .wp-prev:not(.has)::after { content:'尚未设置'; }
+    .wp-btns { display:flex; gap:8px; flex-wrap:wrap; }
+    .wp-lib { margin-top:12px; padding:12px; border:1px solid var(--border,#ececec);
+      border-radius:12px; background:var(--bg,#f7f8fa); }
+    .wp-lib[hidden] { display:none; }
+    .wp-lib-head { display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:10px; font-size:var(--type-sm, 13px); color:var(--text-muted,#6b7280); }
+    .wp-lib-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px;
+      max-height:320px; overflow-y:auto; }
+    .wp-lib-item { padding:0; border:1px solid var(--border,#ececec); border-radius:8px;
+      overflow:hidden; cursor:pointer; background:#fff; line-height:var(--leading-none, 0); }
+    .wp-lib-item:hover { border-color:var(--accent,#196ddd); }
+    .wp-lib-item img { width:100%; aspect-ratio:16/10; object-fit:cover; display:block; }
+    .wp-ctl { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:16px; }
+    .wp-check, .wp-range { display:flex; align-items:center; gap:6px; font-size:var(--type-sm, 13px);
+      color:var(--text-muted,#6b7280); }
+    .wp-range input[type=range] { width:150px; }
   </style>
 {% endblock %}

@@ -994,7 +994,7 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 5. **重启后端（关键）**：宝塔「网站 → Python项目」→ 该项目 → **先点「停止」，再点「启动」**。
    - ⚠️ 只点「重启」可能只是重载配置，gunicorn 旧进程没退出，页面还是旧版；
    - 可用 `ps -ef | grep gunicorn` 看进程启动时间，确认是新进程；
-   - 若需核对迁移基线：先执行 `flask db current`，再按上方第 4 步的分支处理（空版本 / 旧基线都直接 `flask db upgrade`）。**绝对不要 `flask db stamp head`** —— 它会把版本号直接写成当前 head，跳过待执行的列/索引变更，形成「版本号已升级、表结构没变」的假升级。当前 head 以 `flask db heads` 为准（v5.1.0 起为 **`a1c9e4f72b38`**；v5.0.0 为 `f3b7d2a91c58`；v4.9.0~v4.13.1 为 `d9f1a4c7b2e8`）。
+   - 若需核对迁移基线：先执行 `flask db current`，再按上方第 4 步的分支处理（空版本 / 旧基线都直接 `flask db upgrade`）。**绝对不要 `flask db stamp head`** —— 它会把版本号直接写成当前 head，跳过待执行的列/索引变更，形成「版本号已升级、表结构没变」的假升级。当前 head 以 `flask db heads` 为准（v7.5.0 起为 **`f3b8d1c6a2e4`**；v7.4.0 为 `e7a4c9d2b8f1`；v5.1.0~v7.3.x 为 `a1c9e4f72b38`；v5.0.0 为 `f3b7d2a91c58`；v4.9.0~v4.13.1 为 `d9f1a4c7b2e8`）。
 6. **覆盖前端**：上传新版 `vue-frontend-dist.zip` 到 `/www/wwwroot/vue-frontend/` → 解压覆盖 `index.html` + `assets/`（**无需重启后端**）。
 7. **验证**：浏览器**无痕窗口**打开（避免缓存）：
    - 后台左下角显示 `vX.Y.Z`，与 [GitHub Releases](https://github.com/Llhhy1/llhhy-blog/releases) 最新标签一致 → 后端升级成功；
@@ -1032,6 +1032,8 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   POST 会被全局 CSRF 拦成 **403**，等于该端点不可用；现已豁免（与 `/mcp` 同理：
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
+
+> **v7.6.0 升级要点（主题中心重做：站点形象 + 换主题 + 高级设置折叠）**：**前后端都改了 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（`App.vue` 顶栏/抽屉在设置头像后渲染 `<img class="logo-img">`、`global.css` 末尾新增 v7.6.0 段；入口 chunk hash 已变 `index-BE6jZSlV.js`）；② 后端：`themes.py`（`safe_logo_url`）、`admin/theme_center.py`（新路由 `/admin/theme-center/profile` + 当前主题中文名）、`api/site.py`（`site_logo`）与重写后的 `templates/admin/theme_center.html`，随 `update.sh` 自动覆盖；③ **无新依赖、无迁移（head 仍 `f3b8d1c6a2e4`、表数 45）、`gunicorn_conf.py` 未动**；④ 上线核验：`/api/health` 7.6.0；`GET /api/site` 带 `site_logo`（默认空串）；`/admin/theme-center` 可见「① 站点形象 / ② 换主题 / ③ 高级设置（折叠）」；上传头像 → 保存 → 前台顶栏出现圆形头像；未登录 `POST /admin/theme-center/profile` 403。
 
 > **v7.5.0 升级要点（移除微动态兼容层：7 条接口 + 后台页 + 两张空表）**：**仅后端改动 + 删 2 张空表 → 前端包无需重建（仍随 Release 分发），必须跑迁移**。① 后端：删 `myblog/admin/moments.py`、`templates/admin/moments.html`、`moment_edit.html`，改 `api/social.py` / `api/mobile.py` / `api/common.py` / `models.py` / `admin/__init__.py` / `config.py`，新增 `myblog/migrations/versions/f3b8d1c6a2e4_drop_moment_tables.py`，随 `update.sh` 自动覆盖；② **数据库**：`update.sh` 自动执行 `flask db upgrade`（head `e7a4c9d2b8f1` → `f3b8d1c6a2e4`：drop 空表 `moment_comment`、`moment`；表数 47 → 45，不改既有表）；③ **⚠️ `update.sh` 用 rsync/cp 覆盖、不删除线上多余文件** —— 本版删掉的 `admin/moments.py`、`templates/admin/moments.html`、`templates/admin/moment_edit.html` 升级后需手工 `rm`（v7.5.0 上线时已执行）；④ **无新依赖、`gunicorn_conf.py` 未动、前端源码未改**；⑤ 上线核验：`/api/health` 7.5.0、`alembic_version=f3b8d1c6a2e4`、`sqlite_master` 无 `moment%` 表、`GET /api/moments` 404、`GET /api/feed/circle` 200（200/正常 JSON）、`/admin/moments` 不再存在。
 

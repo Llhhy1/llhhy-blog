@@ -5,7 +5,7 @@ import re as _re
 from flask import request, jsonify
 
 from .common import (api_bp, db, Post, Category, Tag, PostTag, Comment, FriendLink, LinkApplication, Announcement, visible_posts_query, _settings_map, clean_html, render_markdown, rate_limit, client_key)
-from themes import current_theme
+from themes import current_theme, safe_logo_url
 # v5.5.0 主题包展示层：布局原语 / 章节配色 / 动效档 / 受限 CSS。
 # 未激活主题包时返回 None，前台保持经典布局（零改动路径）。
 import theme_bundles as bundles
@@ -122,6 +122,8 @@ def site():
     return jsonify({
         "site_name": s.get("site_name") or s.get("site_title", "我的博客"),
         "site_title": s.get("site_title", "我的博客"),
+        # v7.6.0 站点头像 / Logo（只认本站媒体库 /static/uploads/，脏值回空）
+        "site_logo": safe_logo_url(s.get("site_logo", "")),
         "site_note": s.get("site_note", ""),
         "site_description": s.get("site_description", ""),
         "about_content": clean_html(s.get("about_content", "")),

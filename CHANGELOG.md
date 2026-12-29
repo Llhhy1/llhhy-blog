@@ -10,6 +10,28 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.6.0（2026-12-29 · 主题中心重做：站点形象 + 一页换主题 + 高级设置折叠）
+
+来源：站主反馈「主题中心太难用、太复杂；网站头像、昵称更换这些个性化设置找不到入口」。核实：`/admin/theme-center` 是 943 行模板、7 个平铺区块（当前主题 / 壁纸 / 主题包 / 工坊 / 市场 / 预设 / 自定义 JSON）+ OKLCH / schema 等术语；且**站点头像此前根本不存在**（只有评论 Gravatar 与首字母头像），昵称=站点设置 ① 里的「博客名称」（埋在 6 组、几十个字段的大表单里）。
+
+### 站点形象（新增能力）
+- 主题中心顶部新增「① 站点形象」：头像（上传 / 从媒体库选 / 清除 + 120px 圆形预览）、站点昵称（`site_name`）、一句话简介（`site_description`）；独立表单 `POST /admin/theme-center/profile`（`@super_required` + 全局 CSRF；写同一批 Setting 键，与站点设置互相可见；改前拍配置快照、写 `log_audit`）
+- 新 `themes.safe_logo_url()`：头像只认 `/static/uploads/` 相对路径（拒 `..` `?` `#` `\`、>300 字符），与壁纸 `_safe_wp_url` 同口径 —— 防外链跟踪（每个访客都向第三方发请求暴露 IP/UA）与 `javascript:` / `data:` 脏值
+- `GET /api/site` 新增 `site_logo`（同样清洗）；前台 `App.vue` 顶栏 `.logo` 与手机抽屉 `.drawer-logo` 在配置了头像时渲染 `<img class="logo-img">`，未配置保持纯文字站名（零变化）
+- `global.css` 末尾新增 v7.6.0 段（无 `@media` / 无裸 hex / 无字号）
+
+### 信息架构重排（功能零删减）
+- 顶部「当前外观」摘要：头像 + 昵称 + 简介 + 当前主题中文名（主题包名 / 预设中文名 / 自定义配色）+ 5 色板 + 一键回滚
+- 「② 换主题」：`布局主题包`（章回 / 梦屿）与 `配色预设`（15 套）合并到同一区块、统一卡片；当前生效卡片高亮 + 「当前」徽标；预设点一下立即生效并提示，主题包应用后整页刷新
+- 「③ 高级设置」`<details>` 默认折叠：首页壁纸（含媒体库选择）、主题工坊（可视化调色 + 真实前台 iframe 预览）、我的主题库（含导入 JSON）、自定义主题 JSON
+- 原 500 行脚本与全部 id 保留（`wsBase` / `wsFields` / `tcMarketGrid` / `tcJson` / …），旧守卫 `test_theme_center` / `test_theme_library` / `test_wallpaper_media_ref` / `test_dream_theme_v710` 全绿
+
+### 守卫与验证
+- 新增 `tests/test_theme_center_redesign_v760.py`（10 条）：三段式结构与站点形象要素、保留旧守卫 token、`safe_logo_url` 白名单、`/api/site` 下发与脏值清洗、profile 权限（未登录 / 普通管理员 403、超管 302 + 跳回 `#tc-brand`）、三字段写入 + 审计、非法头像不覆盖旧值、留空清除、App.vue 顶栏 + 抽屉渲染头像、样式段约束
+- 变异验证 7/7 红（`safe_logo_url` 放宽 / `site.py` 去清洗 / profile 覆写受保护逻辑 / profile 审计 target 改名 / App.vue 去掉顶栏 img / 高级区加 `open` / 样式段加 `@media`）
+- 全量：**1745 passed / 0 failed**（1 skipped）；ruff 0；`lint_debt.py` 256 基线无新增；`check_i18n.py` 通过；`vite build` 通过（入口 `index-BE6jZSlV.js`）
+- 无新 `/api` 接口（总数 173 不变）；无迁移（head 仍 `f3b8d1c6a2e4`，表数 45）；无新依赖；前端需重建
+
 ## v7.5.0（2026-12-29 · 移除微动态兼容层：7 条接口 + 后台页 + 两张空表）
 
 来源：站主问「既然微动态不要了，是不是不必保留接口兼容」→ 复核证据：`moment` / `moment_comment` 两表均 **0 行**；前端零引用；`www.llhhy.cn.log` 全量 247 条相关命中里，v7.2.0（12-27）之前带 `Referer: /square` 的是旧前端行为，之后只剩 curl×4、Baiduspider 渲染旧快照、无 Referer 的 Nexus 5 UA（都是爬虫 / 探测，无一条 POST）；`/api/mobile/moments` 全日志仅 1 次（10/13），`/api/mobile/*` 12 月整月 0 次。站主选「一次删干净（含空表）」。

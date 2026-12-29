@@ -1,6 +1,6 @@
 # llhhy-blog API 文档
 
-> 版本：**v7.5.0**（2026-12-29 同步：**移除微动态兼容层** —— 删除 `GET /api/moments`、`POST /api/moment`、`POST /api/moment/<int:mid>/like`、`POST /api/moment/<int:mid>/comment` 与移动端 `GET /api/mobile/moments`、`POST /api/mobile/moment`、`POST /api/mobile/moment/<int:mid>/delete` 共 7 条接口；接口总数 180 → 173；`moment` / `moment_comment` 两张空表随迁移 `f3b8d1c6a2e4` 删除）
+> 版本：**v7.6.0**（2026-12-29 同步：**主题中心重做 + 站点形象** —— `GET /api/site` 新增 `site_logo`（站点头像，只认本站 `/static/uploads/` 相对路径，脏值回空）；新增后台表单入口 `POST /admin/theme-center/profile`（超管，保存 `site_logo` / `site_name` / `site_description`）；`/api/*` 接口总数与路径不变（仍 173 条），无破坏性变更）
 >
 > 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **173 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
@@ -329,9 +329,10 @@ myblog/
 - 说明：一次性返回前台所需的站点信息、主题 token、壁纸、分类/标签/友链与统计汇总。
   `footer_html`（v5.4.5）是站主在「站点设置 → 自定义页脚代码」里**原样**写的 HTML，
   前台页脚不做转义直接渲染（`<script>` 会执行）；**只有超级管理员能改它**，本接口只读
+- `site_logo`（v7.6.0）：站点头像 URL，由主题中心「站点形象」设置；服务端只接受本站 `/static/uploads/` 相对路径（其余脏值一律回空串），前台据此在顶栏与手机抽屉渲染圆形头像
 - `theme_bundle`（v5.5.0）：当前主题包的展示层，恒有键；未激活 / 包损坏时为 `null`（前台回落经典布局）。结构为 `{"id", "layout": {"mode", "card", "frame", "sidebar", "hero", "columns", "content_max", "gap"}, "background": {"mode", "texture"}, "motion": {"level"}, "palette": {"ink", "paper", "seal", ...}, "labels": {"volume", "categories_title", ...}, "css"}`。全部字段在服务端过白名单校验；`css` 只允许 `.zh-*` / `[data-layout…]` 命名空间选择器，且禁 `url(` / `@import` / `</` 等片段
 - 请求：无
-- 成功：`200 {"site_name": "...", "site_title": "...", "site_note": "...", "site_description": "...", "about_content": "...", "footer_text": "...", "footer_html": "...", "beian_code": "...", "accent_color": "...", "weather_city": "...", "weather_lat": "...", "weather_lon": "...", "theme_mode": "...", "theme_radius": "...", "theme_font": "...", "nav_style": "...", "custom_css": "...", "reward_qr_default": "...", "site_lang": "...", "entry": {...}, "entries": [{"label", "label_en", "url", "icon"}], "theme_pack": "...", "theme_tokens": {...}, "theme_dark_tokens": {...}, "theme_bundle": null, "wallpaper": {"enabled", "light", "dark", "overlay"}, "site_since": "YYYY-MM-DD", "categories": [{"name", "slug", "count"}], "tags": [{"name", "slug", "count"}], "links": [{"name", "url", "description"}], "stats": {"posts", "views", "comments"}}`
+- 成功：`200 {"site_name": "...", "site_title": "...", "site_logo": "", "site_note": "...", "site_description": "...", "about_content": "...", "footer_text": "...", "footer_html": "...", "beian_code": "...", "accent_color": "...", "weather_city": "...", "weather_lat": "...", "weather_lon": "...", "theme_mode": "...", "theme_radius": "...", "theme_font": "...", "nav_style": "...", "custom_css": "...", "reward_qr_default": "...", "site_lang": "...", "entry": {...}, "entries": [{"label", "label_en", "url", "icon"}], "theme_pack": "...", "theme_tokens": {...}, "theme_dark_tokens": {...}, "theme_bundle": null, "wallpaper": {"enabled", "light", "dark", "overlay"}, "site_since": "YYYY-MM-DD", "categories": [{"name", "slug", "count"}], "tags": [{"name", "slug", "count"}], "links": [{"name", "url", "description"}], "stats": {"posts", "views", "comments"}}`
 - 失败：无
 
 ### `GET /api/links` — 友情链接列表

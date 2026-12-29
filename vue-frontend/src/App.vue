@@ -8,7 +8,7 @@
   <div class="drawer-mask" :class="{show: drawerOpen}" @click="drawerOpen = false"></div>
   <aside ref="drawerRef" class="drawer" :class="{open: drawerOpen}" :aria-label="t('nav_menu')" :aria-modal="drawerOpen ? 'true' : undefined" :role="drawerOpen ? 'dialog' : undefined">
     <div class="drawer-head">
-      <router-link class="drawer-logo" to="/" @click="drawerOpen = false">{{ state.site.site_name || state.site.site_title || t('blog') }}</router-link>
+      <router-link class="drawer-logo" to="/" @click="drawerOpen = false"><img v-if="state.site.site_logo" class="logo-img" :src="state.site.site_logo" alt="" />{{ state.site.site_name || state.site.site_title || t('blog') }}</router-link>
       <button class="drawer-close" type="button" :aria-label="t('close_menu')" @click="drawerOpen = false">×</button>
     </div>
     <nav class="drawer-nav">
@@ -59,7 +59,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <button ref="hamburgerRef" class="hamburger" type="button" :aria-label="t('open_menu')" @click="drawerOpen = true">☰</button>
-      <router-link class="logo" to="/" @click="drawerOpen = false">{{ state.site.site_name || state.site.site_title }}</router-link>
+      <router-link class="logo" to="/" @click="drawerOpen = false"><img v-if="state.site.site_logo" class="logo-img" :src="state.site.site_logo" alt="" />{{ state.site.site_name || state.site.site_title }}</router-link>
       <nav>
         <router-link to="/"><span class="nav-emoji">🏠</span>{{ t('home') }}</router-link>
         <router-link to="/archive"><span class="nav-emoji">🗂️</span>{{ t('archive') }}</router-link>

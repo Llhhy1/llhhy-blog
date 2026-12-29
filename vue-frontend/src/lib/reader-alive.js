@@ -57,8 +57,15 @@ function _store(kind) {
 
 function _readJSON(kind, key, fallback) {
   try {
-    const st = _store(kind);
-    const raw = st ? st.getItem(key) : _mem[key];
+    let raw = null;
+    try {
+      const st = _store(kind);
+      if (st) raw = st.getItem(key);
+    } catch (e) { /* 隐私模式：getItem 也可能抛错，走下面的内存回落 */ }
+    // ⚠️ 必须回落 _mem：配额满 / 隐私模式下 setItem 会抛错，此时 _writeJSON
+    // 仍把值写进 _mem，但 storage 里没有 —— 只读 storage 会拿到 null，
+    // 「降级内存」就成了空话（同一页里刚记的进度/频控立刻丢失）。
+    if (!raw) raw = _mem[key];
     if (!raw) return fallback;
     const v = JSON.parse(raw);
     return v == null ? fallback : v;

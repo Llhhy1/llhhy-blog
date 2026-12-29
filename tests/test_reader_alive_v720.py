@@ -111,6 +111,10 @@ def test_停留与进度判定全部本地不上报():
     for key in ("llhhy:ra:session", "llhhy:ra:resume", "llhhy:ra:never"):
         assert key in _read(RA_JS), "本地存储键缺失：%s" % key
     assert "catch" in src, "存储读写必须 try/catch 兜底（隐私模式不白屏）"
+    # 评审回归：setItem 抛错时 _writeJSON 只写进了 _mem，_readJSON 若只读 storage
+    # 就永远拿不到内存副本 —— 「降级内存」变成空话（进度/频控在同一页里立刻丢）
+    assert re.search(r"if\s*\(!raw\)\s*raw\s*=\s*_mem\[key\]", src), (
+        "_readJSON 读不到 storage 时必须回落到内存副本 _mem[key]")
 
 
 def test_调度只有一个定时器与一个观察器():

@@ -42,12 +42,13 @@
           <span v-for="b in state.reader.badges" :key="b.key" class="rp-badge"
                 :title="`${b.name}：${b.description}`">{{ b.icon }}</span>
         </div>
-        <!-- v7.3.0 目录滚动联动：当前章节 li.toc-active + a[aria-current=location] -->
+        <!-- v7.3.0 目录滚动联动：当前章节 li.toc-active + a[aria-current=location]；
+             v7.3.1 只列 h2（h2+h3 全列时目录 34 项 / 1246px，占 1.5 屏） -->
         <nav v-if="tocItems.length" class="toc" aria-label="文章目录">
           <p class="toc-title">目录</p>
           <ul>
             <li v-for="t in tocItems" :key="t.id"
-                :class="[t.level === 3 ? 'toc-sub' : '', tocActive === t.id ? 'toc-active' : '']">
+                :class="tocActive === t.id ? 'toc-active' : ''">
               <a :href="'#' + t.id" :aria-current="tocActive === t.id ? 'location' : null"
                  @click="onTocClick(t.id)">{{ t.text }}</a>
             </li>
@@ -302,10 +303,12 @@ function buildToc() {
   tocActive.value = "";
   _tocLockUntil = 0;
   if (!bodyEl.value) return;
-  const hs = bodyEl.value.querySelectorAll("h2, h3");
+  // v7.3.1 只列 h2：h2+h3 全列时目录 34 项、高 1246px（线上实测，占 1.5 屏）把正文整体
+  // 推下去；h3 不再进目录，也不再分配 id（避免留下无引用的锚点）。
+  const hs = bodyEl.value.querySelectorAll("h2");
   hs.forEach((h, i) => {
     if (!h.id) h.id = "h-" + i;
-    tocItems.value.push({ id: h.id, text: h.textContent || "", level: h.tagName === "H2" ? 2 : 3 });
+    tocItems.value.push({ id: h.id, text: h.textContent || "" });
   });
   computeTocActive();
 }
@@ -315,7 +318,7 @@ function buildToc() {
 // 锁定点击项，避免跳转途中高亮抖动。与阅读进度共用同一个 scroll 源，各自独立节流。
 function _tocHeadings() {
   if (!bodyEl.value) return [];
-  return Array.prototype.slice.call(bodyEl.value.querySelectorAll("h2[id], h3[id]"));
+  return Array.prototype.slice.call(bodyEl.value.querySelectorAll("h2[id]"));
 }
 
 function computeTocActive() {

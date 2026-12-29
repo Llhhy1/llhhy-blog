@@ -1033,6 +1033,8 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
 
+> **v7.3.1 升级要点（目录瘦身：只列 h2 + 限高内部滚动）**：**仅前端改动 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（`PostView` 与入口 chunk hash 已变，`global.css` 追加 v7.3.1 段）；② 后端：仅 `myblog/config.py` 版本号，随 `update.sh` 自动覆盖；**无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动**；③ 上线核验：文章页目录从 34 项（h2+h3）变为只列 h2（`post-16` 为 16 项），整块高度 ≤ 260px 且内部可滚动；目录仍随滚动高亮当前章（滚动中段目录已滚出页面，这一点本版没改）。
+
 > **v7.3.0 升级要点（打磨版：文章页 TOC 滚动联动 + 正文图片尺寸占位）**：**前后端都改了 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（`PostView` 与入口 chunk hash 已变，`global.css` 末尾新增 v7.3.0 样式段）；② 后端：`myblog/utils/render.py`（`_fill_img_size` 按 `MediaAsset` 宽高补 `width/height`，`_RENDER_VERSION` 5→6）与 `myblog/config.py` 版本号，随 `update.sh` 自动覆盖；**无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动**；③ 上线核验：文章页滚到中段后当前章节在目录里呈「左侧色条 + 加粗 + 主题强调色」，点击目录跳转后标题不再被 58px 吸顶头像 `/docs` 页那样遮挡；正文站内图片的 `<img>` 带 `width`/`height`（首次访问会触发一次重渲染并写回 `content_html` 缓存，属预期）。
 
 > **v7.2.0 升级要点（读者在场感 + 微动态轻撤）**：**前后端都改了 → 前端必须重建**。① 前端：`cd vue-frontend && npm ci && npm run build` 后重新打包（新增 `ResumeBar` chunk，`PostCard`/`PostView`/`HomeView`/`SquareView`/入口 hash 已变）；② 后端：`myblog/api/site.py`（`/api/site` 增加 `reader_alive`）、`myblog/admin/settings.py`、`myblog/templates/admin/settings.html`（新增「读者在场感」下拉）、`myblog/templates/admin/base.html`（移除微动态菜单），随 `update.sh` 自动覆盖；**无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动**；③ 上线核验：后台「站点设置」出现「读者在场感」下拉（off/hint/full，默认 hint）；首页/分类/标签/系列读过文章后顶部出现「继续读《…》」；首页/列表卡片停留约 20 秒出现「点开读全文」；文章读到底且停留足够后文末出现「读完啦」；`/square` 只剩博客圈 RSS 聚合、导航叫「博客圈」、后台侧栏无「微动态」；把开关设为 off 后三处入口全部消失。

@@ -2796,3 +2796,12 @@ button.captcha-img:focus-visible {
 .post-body h2[id],
 .post-body h3[id] { scroll-margin-top: 86px; }
 /* ==== v7.3.0 TOC ACTIVE END ================================================= */
+
+/* ==== v7.3.1 · 目录瘦身（只列 h2 + 限高内部滚动） =============================
+   问题（线上实测 post-16）：h2+h3 全展开 → 目录 34 项、高 1246px（占 1.5 屏），
+   把正文整体推到下面；且目录随页面滚走，滚到中段看不到高亮。
+   本轮只做形态收敛：只列 h2（buildToc 过滤，16 项）+ 限高 260px 内部滚动
+   （约 8 项可见）；不动布局、不加粘性定位（滚动跟随另议）。
+   颜色 / 圆角仍继承既有 .toc（global.css 与 look.css），此处只加高度约束。 */
+.toc { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+/* ==== v7.3.1 TOC SLIM END =================================================== */

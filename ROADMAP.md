@@ -2,12 +2,12 @@
 
 > 本文档 = **功能地图（已做）+ 待办（不做放一块）**，简单描述。
 > 历史版本迭代明细、v3.25.x 详细决策 / 取证日志见 `docs/archive/ROADMAP_archive.md`；权威版本史见 `CHANGELOG.md`。
-> 当前线上：**v7.3.0（Flask 线，v4.0→v7.3.0 连续版本）**。
+> 当前线上：**v7.3.1（Flask 线，v4.0→v7.3.1 连续版本）**。
 > 代码 / 文档里出现的旧章节编号（`ROADMAP §5.2`、`§5.9` 等）→ 见文末「旧章节索引」。
 
 ## 一、当前状态
 
-- 线上 **v7.3.0**：Flask 后端 + Vue SPA 前台 + Flask/Jinja2 后台，SQLite（WAL）。
+- 线上 **v7.3.1**：Flask 后端 + Vue SPA 前台 + Flask/Jinja2 后台，SQLite（WAL）。
 - 已启用：`content_migrate` 插件（WordPress WXR / Typecho SQL / **Typecho SQLite .db** 只读迁移）；主题包（内置「章回」「梦屿」）+ 主题工坊 + 主题市场 + 外观回滚；前台 `/docs` 接口手册（消费结构化 `/api/docs`）；生态页实时统计 + 后台生态管理；读者在场感第一层（全本地、零上报）。
 - 架构决策：**维持 Flask 栈**（SQLite 上 async 负收益，仅 Postgres + asyncpg 才有收益）；**v4 FastAPI 异步栈实验分支已废弃**，不接管线上。
 
@@ -19,7 +19,7 @@
     v6.5 生态页实时化 + 后台生态管理（站点验证 / 隐藏 / 删除，`ONLINE_HOURS=2`、`PRUNE_STALE_HOURS=3`）；
     v7.1 主题包「梦屿」（`dream` 布局：宽幅卷首 + 三栏 + 无封面 CSS 兜底）；
     v7.2 读者在场感第一层（卡片停留提示 / 继续阅读 / 读完回执，全本地零上报）+ `/square` 改为博客圈、撤微动态 UI；
-    v7.3 文章页 TOC 滚动联动高亮 + 灯箱注释纠偏、正文图片尺寸占位（防 CLS）、CHANGELOG 归档与 ROADMAP 校准。
+    v7.3 文章页 TOC 滚动联动高亮 + 目录瘦身（v7.3.1：只列 h2、限高 260px 内部滚动）+ 灯箱注释纠偏、正文图片尺寸占位（防 CLS）、CHANGELOG 归档与 ROADMAP 校准。
 - **A 社交聚合（广场）**：博客圈（友链 RSS 聚合，防 SSRF + bleach）、社交账号墙、动态互动；微动态 UI 已于 v7.2.0 撤下（`/api/moments*` 保留兼容）。
 - **B 内容与阅读**：相关文章推荐、热门排行、TOC（滚动联动高亮）+ 阅读进度条、文章系列 / 专栏、FTS5 全文搜索（自动降级 LIKE）、定时发布、文章置顶。
 - **C 互动与社区**：留言墙、评论嵌套回复（深度遍历 + 排序白名单）、邮件订阅 / Newsletter（SMTP + 退订链接 + 新文群发）。

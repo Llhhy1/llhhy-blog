@@ -1005,6 +1005,17 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R192 · v7.3.1（目录瘦身：只列 h2 + 限高内部滚动）安全审查
+
+改动面：`vue-frontend/src/views/PostView.vue`（`buildToc` 只查 h2 / 去掉 `toc-sub` / 目录项去 `level` / `_tocHeadings` 只认 `h2[id]`）、`vue-frontend/src/styles/global.css`（v7.3.1 段：`.toc` 限高 260px + 内部滚动）、新增守卫 `tests/test_toc_slim_v731.py`。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 无路由、无接口变化 |
+| XSS | 无新增 `v-html` / `innerHTML`；目录文本仍是 Vue 文本插值 |
+| 注入 / 资源 | 仅 CSS 高度约束与 DOM 查询范围收紧（h2 集合变小），无外部请求 |
+| 依赖 / 迁移 | 无新依赖、无迁移、无表结构变化、`gunicorn_conf.py` 未动 |
+
 ## R191 · v7.3.0（打磨版：TOC 滚动联动 + 正文图片尺寸占位 + 文档归档）安全审查
 
 改动面：`myblog/utils/render.py`（新增 `_fill_img_size`、`_RENDER_VERSION` 5→6）、`vue-frontend/src/views/PostView.vue`（TOC 滚动联动 + 灯箱注释纠偏）、`vue-frontend/src/styles/global.css`（v7.3.0 样式段：目录高亮 + 标题 `scroll-margin-top`）；文档归档 `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md` + `CHANGELOG.md` / `ROADMAP.md` 校准；新增守卫测试两份。

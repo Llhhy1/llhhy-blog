@@ -28,7 +28,9 @@ EXPECTED_ALLOWLIST_SHA256 = \
 # 同样是「渲染器变了」——已缓存的 content_html 必须失效重渲染，否则新旧渲染结果混着。
 # v4.14.0：4 → 5。白名单加 video/source + `_img_to_video()` 转换，
 # 不 bump 的话带视频的老文章会一直吐「视频已被剥掉」的旧缓存。
-EXPECTED_RENDER_VERSION = "5"
+# v7.3.0：5 → 6。白名单本身没动（哈希不变），但 `_fill_img_size()` 给站内图片
+# 补了 width/height（防 CLS）—— 渲染输出变了，旧缓存必须失效重渲染。
+EXPECTED_RENDER_VERSION = "6"
 
 
 def _load():

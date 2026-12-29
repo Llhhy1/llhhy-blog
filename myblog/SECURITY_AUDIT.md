@@ -1005,6 +1005,21 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R191 · v7.3.0（打磨版：TOC 滚动联动 + 正文图片尺寸占位 + 文档归档）安全审查
+
+改动面：`myblog/utils/render.py`（新增 `_fill_img_size`、`_RENDER_VERSION` 5→6）、`vue-frontend/src/views/PostView.vue`（TOC 滚动联动 + 灯箱注释纠偏）、`vue-frontend/src/styles/global.css`（v7.3.0 样式段：目录高亮 + 标题 `scroll-margin-top`）；文档归档 `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md` + `CHANGELOG.md` / `ROADMAP.md` 校准；新增守卫测试两份。
+
+| 维度 | 结论 |
+|---|---|
+| 权限 / 鉴权 | 无新增路由、无新增接口；渲染路径与前端逻辑都只读 |
+| 注入（属性逃逸） | `width/height` 由 `int()` 强转后以 `width="%d"` 写入，值来自 `MediaAsset` 整数列；即使 DB 被写坏也只会变成整数文本，无法闭合引号或注入事件属性；**未放宽 bleach 白名单**（`img` 仍只有 `src/alt/title`，守卫有断言） |
+| XSS（前端） | TOC 高亮只切换类名与 `aria-current`，无 `v-html` / `innerHTML` 新增、无网络上报 |
+| SSRF / 外联 | `_fill_img_size` 只处理 `/static/` 站内地址，不解析外链、不发任何外部请求；`_upgrade_img_avif` 行为不变 |
+| SQL 注入 | `MediaAsset.url.in_(srcs)` 走 SQLAlchemy 参数化；`srcs` 来自已清洗 HTML 的 `src` 属性 |
+| 健壮性 / 降级 | 无 app 上下文 / 表缺失 / 查询异常一律 `except` 回落原 HTML（渲染不因补尺寸失败）；无尺寸记录不写 0；每次缓存未命中最多一次 `IN` 查询 |
+| 缓存一致性 | 渲染输出变了但白名单未变 → `_RENDER_VERSION` 5→6，旧 `content_html` 缓存整体失效重渲染（`test_render_allowlist_ratchet` 已同步） |
+| 依赖 / 迁移 | 无新依赖、无迁移、无表结构变化、无 `gunicorn_conf.py` 变更 |
+
 ## R190 · v7.2.0（读者在场感 + 微动态轻撤）安全审查
 
 改动面：新增前端 `vue-frontend/src/lib/reader-alive.js`、`components/ResumeBar.vue`；修改 `components/PostCard.vue`、`views/PostView.vue`、`views/HomeView.vue`、`CategoryView.vue`、`TagView.vue`、`SeriesDetailView.vue`、`SquareView.vue`、`App.vue`、`store.js`、`styles/global.css`；后端 `myblog/api/site.py`（下发 `reader_alive`）、`myblog/admin/settings.py`（白名单与校验）、`templates/admin/settings.html`（新增下拉）、`templates/admin/base.html`（移除微动态菜单）；新增 `docs/reader-alive-design.md` 与两份守卫测试。

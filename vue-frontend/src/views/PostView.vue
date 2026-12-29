@@ -42,11 +42,14 @@
           <span v-for="b in state.reader.badges" :key="b.key" class="rp-badge"
                 :title="`${b.name}：${b.description}`">{{ b.icon }}</span>
         </div>
+        <!-- v7.3.0 目录滚动联动：当前章节 li.toc-active + a[aria-current=location] -->
         <nav v-if="tocItems.length" class="toc" aria-label="文章目录">
           <p class="toc-title">目录</p>
           <ul>
-            <li v-for="t in tocItems" :key="t.id" :class="t.level === 3 ? 'toc-sub' : ''">
-              <a :href="'#' + t.id">{{ t.text }}</a>
+            <li v-for="t in tocItems" :key="t.id"
+                :class="[t.level === 3 ? 'toc-sub' : '', tocActive === t.id ? 'toc-active' : '']">
+              <a :href="'#' + t.id" :aria-current="tocActive === t.id ? 'location' : null"
+                 @click="onTocClick(t.id)">{{ t.text }}</a>
             </li>
           </ul>
         </nav>
@@ -117,11 +120,10 @@
     <Sidebar />
 
     <!-- v3.16.0 图片灯箱：点击正文图片放大预览，支持 ←/→ 切换、Esc 关闭 -->
-        <!-- v3.20.0 a11y：补 role="dialog" + aria-modal。
-             原先只有关闭/上一张/下一张三个带 aria-label 的按钮，容器本身对读屏是「哑」的，
-             打开后不会被告知「进入了一个对话框」。
-             ⚠️ 未做完整焦点陷阱（Tab 仍可能走到背后的页面元素）—— 记录为已知缺口，
-             不假装已做到 WCAG 的 modal 要求。 -->
+        <!-- v3.20.0 a11y：role="dialog" + aria-modal；焦点管理在 v3.20.0 已补齐 ——
+             打开时记住来源焦点并聚焦关闭按钮（watch(lbIndex)）、Tab 在对话框内首尾循环
+             （lbKey 的 Tab 分支）、关闭时把焦点归还来源元素。v7.3.0 更正：此处旧注释
+             仍称焦点陷阱未实现，与 lbKey 的实际实现不符（注记滞后），已改成事实描述。 -->
         <div v-if="lbIndex >= 0" ref="lbBox" class="lightbox" role="dialog" aria-modal="true"
              aria-label="图片预览" @click="lbClose">
       <button class="lb-close" type="button" aria-label="关闭" @click.stop="lbClose">×</button>
@@ -180,6 +182,10 @@ const aiTagList = computed(() =>
 const notFound = ref(false);
 const bodyEl = ref(null);
 const tocItems = ref([]);
+// v7.3.0 文章页 TOC 滚动联动（A1）：当前章节 id + 滚动节流 rAF
+const tocActive = ref("");
+let _tocRaf = 0;
+let _tocLockUntil = 0;
 const related = ref([]);
 const rewardQrDefault = ref("");
 // v3.21.0 内容多语言：当前文章的译文切换选项（当前语言 + 同组其它语言）
@@ -293,12 +299,51 @@ function renderBody(html) {
 
 function buildToc() {
   tocItems.value = [];
+  tocActive.value = "";
+  _tocLockUntil = 0;
   if (!bodyEl.value) return;
   const hs = bodyEl.value.querySelectorAll("h2, h3");
   hs.forEach((h, i) => {
     if (!h.id) h.id = "h-" + i;
     tocItems.value.push({ id: h.id, text: h.textContent || "", level: h.tagName === "H2" ? 2 : 3 });
   });
+  computeTocActive();
+}
+
+// v7.3.0 文章页 TOC 滚动联动（A1）：高亮「最后一个上沿越过视口阈值」的标题。
+// 滚到文末时强制高亮最后一节（末节可能永远到不了视口上沿）；点击跳转后 600ms 内
+// 锁定点击项，避免跳转途中高亮抖动。与阅读进度共用同一个 scroll 源，各自独立节流。
+function _tocHeadings() {
+  if (!bodyEl.value) return [];
+  return Array.prototype.slice.call(bodyEl.value.querySelectorAll("h2[id], h3[id]"));
+}
+
+function computeTocActive() {
+  if (Date.now() < _tocLockUntil) return;
+  const hs = _tocHeadings();
+  if (!hs.length) { tocActive.value = ""; return; }
+  let cur = hs[0].id;
+  for (const h of hs) {
+    if (h.getBoundingClientRect().top <= 120) cur = h.id;
+    else break;
+  }
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+    cur = hs[hs.length - 1].id;
+  }
+  if (tocActive.value !== cur) tocActive.value = cur;
+}
+
+function onTocScroll() {
+  if (_tocRaf) return;
+  _tocRaf = window.requestAnimationFrame(() => {
+    _tocRaf = 0;
+    computeTocActive();
+  });
+}
+
+function onTocClick(id) {
+  tocActive.value = id;
+  _tocLockUntil = Date.now() + 600;
 }
 
 function highlight() {
@@ -554,11 +599,14 @@ onMounted(() => {
   window.addEventListener("pagehide", _reportReadDuration);
   window.addEventListener("pagehide", flushPostProgress);
   window.addEventListener("scroll", onPostScroll, { passive: true });
+  window.addEventListener("scroll", onTocScroll, { passive: true });
 });
 onBeforeUnmount(() => {
   _reportReadDuration();
   flushPostProgress();
   window.removeEventListener("scroll", onPostScroll);
+  window.removeEventListener("scroll", onTocScroll);
+  if (_tocRaf) { window.cancelAnimationFrame(_tocRaf); _tocRaf = 0; }
   document.removeEventListener("keydown", lbKey);
   document.removeEventListener("visibilitychange", _onVisibility);
   document.removeEventListener("visibilitychange", _onPresenceVisibility);

@@ -4,6 +4,7 @@ import re
 import bleach
 import contextlib
 from markdown import markdown
+from sqlalchemy.exc import SQLAlchemyError
 
 # ---------- HTML 清理（防 XSS）----------
 # 文章/关于页的 Markdown 渲染结果会直接 innerHTML/v-html 进页面，
@@ -79,6 +80,63 @@ def clean_html(html):
     return cleaned
 
 
+# v7.3.0 正文图片尺寸占位（防 CLS）：
+#   `loading="lazy"` 的图在真正加载前高度为 0，加载后把下面的文字整体顶下去。
+#   媒体库上传时已用 Pillow 记下宽高（MediaAsset.width/height），渲染时按 src 一次
+#   `in_` 查询补齐即可 —— 不猜尺寸（猜错会把图拉变形）、不读文件（渲染路径不碰磁盘）。
+#   只处理站内 `/static/` 地址；外链 / 查不到 / 无宽高记录的图原样返回。
+#   注入在 bleach 之后（与 loading 同一思路），因此**不放宽白名单**。
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>")
+_IMG_SRC_RE = re.compile(r'\bsrc\s*=\s*"([^"]+)"')
+_IMG_DIM_RE = re.compile(r"\b(?:width|height)\s*=")
+
+
+def _fill_img_size(html):
+    if not html or "<img" not in html:
+        return html
+    try:
+        from models import MediaAsset
+    except ImportError:
+        return html
+    srcs = set()
+    for m in _IMG_TAG_RE.finditer(html):
+        tag = m.group(0)
+        if _IMG_DIM_RE.search(tag):
+            continue
+        sm = _IMG_SRC_RE.search(tag)
+        if sm and sm.group(1).startswith("/static/"):
+            srcs.add(sm.group(1))
+    if not srcs:
+        return html
+    try:
+        rows = MediaAsset.query.filter(MediaAsset.url.in_(srcs)).all()
+    except (RuntimeError, SQLAlchemyError):
+        # 无 app 上下文 / 表缺失 / 查询失败：宁可不补尺寸，也不能让正文渲染失败
+        return html
+    sizes = {}
+    for r in rows:
+        w = getattr(r, "width", None)
+        h = getattr(r, "height", None)
+        if w and h and getattr(r, "url", None):
+            sizes[r.url] = (int(w), int(h))
+    if not sizes:
+        return html
+
+    def _repl(m):
+        tag = m.group(0)
+        if _IMG_DIM_RE.search(tag):
+            return tag
+        sm = _IMG_SRC_RE.search(tag)
+        if not sm:
+            return tag
+        wh = sizes.get(sm.group(1))
+        if not wh:
+            return tag
+        return tag.replace("<img", '<img width="%d" height="%d"' % wh, 1)
+
+    return _IMG_TAG_RE.sub(_repl, html)
+
+
 def _upgrade_img_avif(html):
     """v3.17.0：把站内 .webp 图片包成 <picture>，优先 AVIF、回退 WebP。
 
@@ -133,9 +191,12 @@ def render_markdown(content):
              是否公开），而本函数的产出会被 `content_html` 缓存 —— 若在这里渲染，
              改一次相册标题就得让所有引用它的文章缓存失效，代价远大于收益。
              卡片由 `inject_album_cards()` 在缓存**之外**注入。
+    v7.3.0：清洗后先 `_fill_img_size()` 给站内图片补 width/height（防 CLS），
+             再走 `_upgrade_img_avif()`；两处都在 bleach 之后注入，不扩白名单
+             （white-list sha 不变），但渲染结果变了 → `_RENDER_VERSION` 必须 bump。
     """
     raw = markdown(content or "", extensions=["fenced_code", "tables"])
-    return _upgrade_img_avif(clean_html(_img_to_video(raw)))
+    return _upgrade_img_avif(_fill_img_size(clean_html(_img_to_video(raw))))
 
 
 # ---------------------------------------------------------------- 相册卡片（v5.3.0）
@@ -282,7 +343,9 @@ def inject_album_cards(html):
 #   于是老文章继续吐旧库渲染的 HTML，新文章用新库渲染，两套结果静默混着且不会报错。
 # v4.14.0：4 → 5（白名单加 video/source + img→video 转换）。不加的话，
 #   带视频的老文章会一直吐「旧的、视频已被剥掉」的缓存 HTML，表现为「改了代码但视频还是不见」。
-_RENDER_VERSION = "5"
+# v7.3.0：5 → 6（白名单未动，但渲染结果多了 `width/height` 属性）。不 bump 的话
+#   老文章一直命中旧缓存（无尺寸占位），CLS 修复只对"上线后新渲染的文章"生效。
+_RENDER_VERSION = "6"
 
 
 def content_digest(content, html=""):

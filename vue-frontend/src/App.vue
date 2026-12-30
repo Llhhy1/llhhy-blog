@@ -15,7 +15,6 @@
       <router-link to="/" @click="drawerOpen = false"><span class="nav-emoji">🏠</span>{{ t('home') }}</router-link>
       <router-link to="/archive" @click="drawerOpen = false"><span class="nav-emoji">🗂️</span>{{ t('archive') }}</router-link>
       <router-link to="/stats" @click="drawerOpen = false"><span class="nav-emoji">📊</span>{{ t('stats') }}</router-link>
-      <router-link to="/annual" @click="drawerOpen = false"><span class="nav-emoji">📅</span>{{ t('annual') }}</router-link>
       <router-link to="/about" @click="drawerOpen = false"><span class="nav-emoji">ℹ️</span>{{ t('about') }}</router-link>
       <router-link to="/ecosystem" @click="drawerOpen = false"><span class="nav-emoji">🌐</span>{{ t('ecosystem') }}</router-link>
       <router-link to="/gallery" @click="drawerOpen = false"><span class="nav-emoji">🖼️</span>{{ t('gallery') }}</router-link>

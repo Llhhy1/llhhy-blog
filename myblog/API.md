@@ -1,6 +1,6 @@
 # llhhy-blog API 文档
 
-> 版本：**v7.8.0**（2026-12-30 同步：严格 CSP —— `script-src` 去掉 `unsafe-inline`，改 `'self' + 每请求 nonce`；`/api/*` 接口路径与字段无变化；旧接口说明：去框线 + 响应式修正 + 安全加固 —— 无接口路径/字段变更；上传路由权限收紧为 @admin_required、友链申请增加出站 SSRF 校验、响应头新增 Permissions-Policy、自定义 CSS 拒绝 @import/expression()/javascript:）
+> 版本：**v7.9.0**（2026-12-30 同步：公开统计脱敏 + 统计与年报合并 —— `/api/stats/dashboard` 不再下发订阅数/待审评论数/订阅环比，`/api/stats/summary` 改为公开字段白名单（去掉爬虫/设备/浏览器/环比/来源），公开属地统一收敛到省级/国家粒度（`dashboard`/`summary`/`review/annual`/`geo/visitors`），热搜词过滤手机号/邮箱/URL 等敏感形态，`/api/stats/referrers` 只回 origin；文章卡片字段新增 `updated_at`/`update_note`；`/annual` 前端页并入 `/stats`。旧接口说明：严格 CSP —— `script-src` 去掉 `unsafe-inline`，改 `'self' + 每请求 nonce`；去框线 + 响应式修正 + 安全加固）
 >
 > 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **173 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
@@ -595,7 +595,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/post/<slug>` — 文章详情（正文 + 已通过审核的评论）
 
 - 鉴权：公开（私密文章仅超级管理员可见，其余一律 404）
-- 说明：返回文章卡片字段 + 渲染后的正文 HTML + 已审核评论 + 系列上下篇 + 多语言入口。**本接口会写库**：同 IP 24 小时内对同一篇只计一次阅读量（`views += 1`），并给读者加阅读积分（首次访问会下发 `reader_token` Cookie）；另返回当前读者的 `liked` / `favorited` 布尔值（服务端 ReaderAction 真值，无 Cookie 的匿名访客为 false）
+- 说明：返回文章卡片字段 + 渲染后的正文 HTML + 已审核评论 + 系列上下篇 + 多语言入口。**本接口会写库**：同 IP 24 小时内对同一篇只计一次阅读量（`views += 1`），并给读者加阅读积分（首次访问会下发 `reader_token` Cookie）；另返回当前读者的 `liked` / `favorited` 布尔值（服务端 ReaderAction 真值，无 Cookie 的匿名访客为 false）。**v7.9.0**：文章卡片字段新增 `updated_at`（仅正文/标题真正改动时刷新）与 `update_note`（更新说明，空串=只显示日期）
 - 请求：`?lang=en`（可选，请求同组译文；不可见则回退本篇）
 - 成功：`200 {<文章卡片字段>, "html": "<正文 HTML>", "comments": [<评论>...], "series": {"slug": "...", "name": "...", "prev": {"slug", "title"} | null, "next": {...} | null} | null, "lang": "zh", "translation_group": "...", "translations": [{"lang", "slug", "title"}], "liked": true, "favorited": false}`
 - 失败：`404 {"error": "页面或资源不存在"}`
@@ -789,9 +789,9 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/stats/summary` — 统计汇总
 
 - 鉴权：公开
-- 说明：累计访问、区域排行、热读文章、常搜词、时段分布、访客趋势、爬虫分布与环比等只读聚合；限流 30 次/分钟（成本较高）
+- 说明：累计访问、区域排行、热读文章、常搜词、时段分布、访客趋势等只读聚合；限流 30 次/分钟（成本较高）。**v7.9.0 脱敏**：只返回公开字段白名单（不再下发 `bot_visits`/`human_visits`/`bot_today`/`bot_breakdown`/`referrers`/`devices`/`browsers`/`compare`）；`regions_today`/`regions_all` 收敛为省级/国家粒度并合并计数；`hot_searches` 过滤手机号/邮箱/URL/长数字串等敏感词、过长截断到 20 字
 - 请求：无
-- 成功：`200 {"total_visits", "today_visits", "today_date", "regions_today", "regions_all", "hot_posts", "hot_searches", "avg_read_seconds", "hourly", "trend", "bot_visits", "human_visits", "bot_today", "bot_breakdown", "referrers", "devices", "browsers", "online", "compare", "updated_at"}`（`hot_posts` 项为 `{"slug", "title", "reads", "readers"}`，`hot_searches` 项为 `{"keyword", "count"}`，`hourly` 为 24 个 `{"hour", "count"}`，`trend` 为 `{"date", "pv", "uv"}` 序列）
+- 成功：`200 {"total_visits", "today_visits", "today_date", "regions_today", "regions_all", "hot_posts", "hot_searches", "avg_read_seconds", "hourly", "trend", "online", "updated_at"}`（`hot_posts` 项为 `{"slug", "title", "reads", "readers"}`，`hot_searches` 项为 `{"keyword", "count"}`，`hourly` 为 24 个 `{"hour", "count"}`，`trend` 为 `{"date", "pv", "uv"}` 序列）
 - 失败：`429 {"error": "too_many_requests"}`；`500 {"error": "internal_error"}`
 
 ### `GET /api/stats/trend` — 访客趋势（PV / UV）
@@ -805,9 +805,9 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/stats/dashboard` — 运营驾驶舱聚合
 
 - 鉴权：公开
-- 说明：核心指标 + 环比 + 区间趋势（只读聚合，单指标失败静默降级为 0）；限流 30 次/分钟
+- 说明：核心指标 + 环比 + 区间趋势（只读聚合，单指标失败静默降级为 0）；限流 30 次/分钟。**v7.9.0 脱敏**：不再下发订阅数 / 待审评论数（`subs_total`/`new_subs_today`/`new_subs_week`/`comments_unread`）与订阅环比（`subs_dod`/`subs_wow`）；属地字段收敛为省级/国家粒度；`hot_searches` 过滤敏感词
 - 请求：`?range=30`（可选，仅接受 7 / 30 / 90，非法值回落 30；只影响趋势序列区间，卡片恒为「今日」快照 + 环比）
-- 成功：`200 {"generated_at": "...", "metrics": {"pv_today", "uv_today", "subs_total", "comments_total", "comments_unread", "posts_total", "new_subs_today", "new_subs_week", "new_comments_today", "new_comments_week", "new_posts_today", "new_posts_week"}, "deltas": {"pv_dod", "pv_wow", "uv_dod", "uv_wow", "subs_dod", "subs_wow", "comments_dod", "comments_wow", "posts_dod", "posts_wow"}, "hot_reads": [...], "hot_searches": [...], "active_regions": [...], "trend": [{"date", "pv", "uv", "comments", "posts"}], "hourly": [...], "regions_today": [...], "regions_all": [...], "total_visits": N, "today_visits": N, "today_date": "YYYY-MM-DD"}`
+- 成功：`200 {"generated_at": "...", "metrics": {"pv_today", "uv_today", "comments_total", "posts_total", "new_comments_today", "new_comments_week", "new_posts_today", "new_posts_week"}, "deltas": {"pv_dod", "pv_wow", "uv_dod", "uv_wow", "comments_dod", "comments_wow", "posts_dod", "posts_wow"}, "hot_reads": [...], "hot_searches": [...], "active_regions": [...], "trend": [{"date", "pv", "uv", "comments", "posts"}], "hourly": [...], "regions_today": [...], "regions_all": [...], "total_visits": N, "today_visits": N, "today_date": "YYYY-MM-DD"}`
 - 失败：`429 {"error": "too_many_requests"}`；`500 {"error": "dashboard_failed"}`
 
 ### `GET /api/stats/online` — 当前在线访客数（近似值）
@@ -821,7 +821,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/stats/referrers` — 访客来源 TOP
 
 - 鉴权：公开
-- 说明：按 referrer origin 聚合，排除 bot 与本站自引用（`site_url` 设置 + 当前 host）；直接访问数单列为 `direct`
+- 说明：按 referrer origin 聚合，排除 bot 与本站自引用（`site_url` 设置 + 当前 host）；直接访问数单列为 `direct`。**v7.9.0 脱敏**：`source` 只回 origin（`协议://域名`，小写），路径 / query / userinfo 一律不返回；同 origin 的不同写法合并计数
 - 请求：`?days=30`（可选，默认 30，钳制到 1~365）
 - 成功：`200 {"days": 30, "direct": 42, "items": [{"source": "https://example.com", "count": 8}]}`（`items` 最多 10 条）
 - 失败：无
@@ -910,7 +910,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/review/annual` — 年度回顾
 
 - 鉴权：公开
-- 说明：按年聚合文章数、阅读量、字数、评论数、访客数、月度分布、热文、分类/标签榜、地域榜与可选年份列表；聚合异常一律降级为空列表，不返回 500
+- 说明：按年聚合文章数、阅读量、字数、评论数、访客数、月度分布、热文、分类/标签榜、地域榜与可选年份列表；聚合异常一律降级为空列表，不返回 500。**v7.9.0 脱敏**：`regions` 收敛为省级/国家粒度并合并计数（不再返回城市/州）
 - 请求：`?year=2026`（可选，默认当前年，非法值回落当前年）
 - 成功：`200 {"year": 2026, "posts": 12, "views": 3400, "comments": 20, "words": 52000, "visitors": 180, "months": [0,1,...], "hot_posts": [{"title", "slug", "views"}], "categories": [{"name", "slug", "count"}], "tags": [{"name", "slug", "count"}], "regions": [{"region", "count"}], "years": [2026, 2025]}`
 - 失败：无
@@ -926,7 +926,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 ### `GET /api/geo/visitors` — 访客省份分布
 
 - 鉴权：公开
-- 说明：按 `VisitLog.region` 的省级部分聚合，排除 bot；**只返回省级聚合计数，不含 IP 与任何个人位置数据**
+- 说明：按 `VisitLog.region` 聚合到省级（v7.9.0 起走 `stats.public_region()`，兼容 `short_region()` 产出的「广东潮州」无分隔符格式；港澳台映射为「中国香港/中国澳门/中国台湾」对应省级行政区），排除 bot；**只返回省级聚合计数，不含 IP 与任何个人位置数据**
 - 请求：`?days=30`（可选，默认 30，钳制到 1~365）
 - 成功：`200 {"days": 30, "provinces": [{"name": "广东省", "count": 12}]}`
 - 失败：无

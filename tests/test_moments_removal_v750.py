@@ -93,12 +93,16 @@ def test_迁移文件存在且drop两张表():
         "downgrade 需能重建 moment 表"
     assert 'op.create_table(\n            "moment_comment"' in src or \
         'op.create_table("moment_comment"' in src, "downgrade 需能重建 moment_comment 表"
-    # 它是当前 head：没有别的迁移以它为 down_revision
-    others = [
+    # v7.9.0：f3b8d1c6a2e4 之后新增 a9c4e7b1d2f3（post.update_note），head 已前移；
+    # 这里校验迁移链不断：新 head 的 down_revision 仍是 f3b8d1c6a2e4。
+    nxt = MIG.parent / "a9c4e7b1d2f3_post_update_note.py"
+    assert nxt.exists() and 'down_revision = "f3b8d1c6a2e4"' in _read(nxt), \
+        "v7.9.0 迁移必须接在 f3b8d1c6a2e4 之后"
+    later = [
         p.name for p in MIG.parent.glob("*.py")
-        if p.name != MIG.name and "f3b8d1c6a2e4" in _read(p)
+        if p.name not in (MIG.name, nxt.name) and "a9c4e7b1d2f3" in _read(p)
     ]
-    assert not others, "f3b8d1c6a2e4 之后还有迁移，head 断言需更新：%s" % others
+    assert not later, "a9c4e7b1d2f3 之后还有迁移，head 断言需更新：%s" % later
 
 
 def test_API文档已删条目且计数同步():

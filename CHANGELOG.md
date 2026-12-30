@@ -10,6 +10,42 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.9.0（2026-12-30 · footer_html 白名单清洗 + 文章更新标记 + 统计与年报合并单页 + 公开统计脱敏）
+
+来源：站主「补 footer_html 的 bleach 清洗、做评论回复角标 + 文章更新标记；前端的年报和统计合起来（功能重复）；有一些数据不能展示要脱敏」。
+（评论被回复提醒 / 铃铛角标已于 v7.4.0 落地并上线：`notify_reply` + 审核通过补发 + SSE 实时角标 + 5 条守卫，本轮无需重做，仅清理 ROADMAP 过期条目。）
+
+### 1. footer_html 白名单清洗（bleach）
+- `utils/render.py` 新增 `sanitize_footer_html()`：bleach 白名单保留常用排版标签 / 链接 / 图片 / `<style>` / `<iframe>` / **`<script>`（内联 + 外链）**；剥离 `on*` 事件属性、`javascript:`/`data:` 等非 http(s)/mailto 协议、白名单外标签（`object`/`embed`/`form`…）、含 `url()`/`expression()`/`@import`/`behavior:` 的内联样式与 `<style>` 块。`<script>` 块先整体摘出再放回（bleach 会把脚本里的 `<`/`&` 转义成 `&lt;`/`&amp;`，统计脚本 `a && b` 会直接语法错误）。
+- 三处接入：后台保存（`admin/settings.py`，清洗发生时 flash 提示）、`/api/site` 出口（兜住旧库存量脏值）、SSR 页脚（`app.py::inject_globals`，登录/注册页）；`templates/admin/settings.html` 提示文案同步。
+- 无新依赖（未用 tinycss2，CSS 用极简 `sanitize_css` 挡危险构造）。
+
+### 2. 文章更新标记（「更新于」+ 更新说明）
+- **修正 `Post.updated_at` 语义**：去掉 `onupdate=utcnow`（此前阅读量 +1 的 commit 也会刷新它，sitemap lastmod / JSON-LD dateModified 拿到的其实是最后浏览时间）；改为 `update_post_core` 仅在正文/标题真正改动时显式写入，`rollback_post_core` 回滚同样刷新。
+- 新增 `Post.update_note`（String(300)，更新说明可选，缺省不覆盖以兼容移动端老客户端）+ Alembic 迁移 `a9c4e7b1d2f3`（加列 + 存量 `updated_at` 重置回 `created_at`，down_revision `f3b8d1c6a2e4`）。
+- 后台编辑页新增「更新说明」输入框；`_post_summary` 增加 `updated_at` / `update_note`；文章页标题下展示「🔄 更新于 YYYY-MM-DD」+ 说明（跨天更新显示日期；填了说明同日也显示）。
+
+### 3. 统计与年报合并单页
+- `StatsView.vue` 吸收原 `AnnualView.vue` 全部区块：年度回顾（发文/阅读/评论/字数/访客、月度发文、最热文章、高频标签）+ 访客地图 + 访客地域 TOP 8 + 成就徽章；删除 `AnnualView.vue`，`/annual` 路由改重定向到 `/stats`，抽屉导航去掉「年度」入口，后台侧栏「访客地图」改指 `/stats`；顺带修正年度标签链接 `/tags/:slug` → `/tag/:slug`。
+- 标题改「数据统计」；`test_list_pages_v5111.py` 守卫名单同步移除 AnnualView。
+
+### 4. 公开统计脱敏
+- `stats.py` 新增公开脱敏口径：`public_region()` / `public_regions()`（属地收敛到省级/国家并合并计数：`广东潮州`→`广东`、`美国加利福尼亚`→`美国`、港澳台→`中国香港/中国澳门/中国台湾`、脏值→`其他`）、`public_keyword()` / `public_searches()`（过滤 `@`/URL/7 位以上连续数字/16 位以上字母数字串，超 20 字截断）、`public_referrer_origin()`（只回 origin）、`desensitize_summary()` / `desensitize_dashboard()`。
+- `/api/stats/dashboard`：去掉 `subs_total`/`new_subs_today`/`new_subs_week`/`comments_unread` 与 `subs_dod`/`subs_wow`；属地省级化；热搜脱敏。
+- `/api/stats/summary`：改为公开字段白名单（去掉 `bot_visits`/`human_visits`/`bot_today`/`bot_breakdown`/`referrers`/`devices`/`browsers`/`compare`）；属地省级化；热搜脱敏。
+- `/api/stats/referrers`：只回 origin 并合并同源计数；`/api/review/annual`：`regions` 省级/国家聚合 TOP 8；`/api/geo/visitors`：改用 `public_region()`（修复旧实现按 `·` 切分匹配不到 `short_region()` 产出「广东潮州」的缺陷）+ 港澳台别名。
+- 前端公开统计页去掉「今日新增订阅 / 订阅总数 / 未读评论」三张内部指标卡（保留 PV/UV/新增评论/新文/文章总数）。
+
+### 5. 后台视觉重做（现代中性设计）
+- 新增覆盖层 `myblog/static/admin-ui.css`（`base.html` 在 `admin.css` / `admin-pages.css` 之后加载）：在 `body.admin` 上重定义 `--ui-radius-pill: 8px` / `--ui-radius-card: 12px` / `--ui-radius-control: 8px`，把 v5.0 观感层的「全胶囊按钮 + 22px 大圆角 + 弹跳缩放」整体收回；按钮改 8px 圆角 36px 高、输入框白底 1px 边框 + 3px 聚焦环、卡片改细发丝边 + 极淡阴影（去 22px 圆角与渐变）、`section-box` 去双层大框（透明布局容器）、表格紧凑行高 + 行悬停、标签/徽章/分页/提示/汉堡按钮/侧栏主题切换统一新口径；侧栏导航 emoji 做 `grayscale(1)` 单色化，侧栏用户卡补「改密码」入口。
+- 统计页专属渐变全部清掉：`.stats-page` 标题渐变下划线、卡片顶部渐变条、`stat-num` 渐变字、区间按钮胶囊（改 8px 分段按钮）、条形图发光与渐变（改实色 `--accent` / 6px 高）、常搜词胶囊；插件页此前无样式的裸表 `.data-table` 补表头/行样式。
+- **仪表盘模板重写**（`admin/dashboard.html`）：删渐变欢迎卡 `hero-card` 与 4 个胶囊按钮；新结构 = 页头（标题 + 站点概况一句话 + 「查看前台」「写新文章」按钮）→ 未读提醒条 → 4 张数据卡（标签 / tabular-nums 大数字 / 日期或待审脚注）→ 4 个快捷入口 tile（线性 SVG 图标，手机 2×2）→ 左「全部文章」+ 右「今日访客区域 / 最近评论」两栏（≤980px 单列）；所有入口（随手写 / 写新文章 / 文章管理 / 访问统计 / 内容日历 / 评论 / 留言 / 改密码 / 分页 / 筛选 / CSRF / 置顶与删除确认）保留。
+- 暗色单独重定义后台变量（`[data-theme="dark"] body.admin`），手机端表格卡片化与抽屉、汉堡按钮同步新风格。
+
+### 守卫与证据
+- 新增 `tests/test_footer_sanitize_v790.py`（8）、`tests/test_post_update_note_v790.py`（7）、`tests/test_stats_merge_v790.py`（14）、`tests/test_admin_redesign_v790.py`（7）；更新 `tests/test_dashboard_range.py`（订阅环比断言改为「不得下发」）、`tests/test_list_pages_v5111.py`。
+- 无新依赖、无新路由（接口条数不变）；数据库：`post` 表 +1 列 `update_note`，迁移 `a9c4e7b1d2f3`（可 downgrade）。
+
 ## v7.8.0（2026-12-30 · 严格 CSP：script-src 去 unsafe-inline，改 'self' + 每请求 nonce）
 
 来源：v7.7.2 落地 CSP Report-Only 观察期并盘点出 21 个模板的内联脚本 / 42 个模板的 46 处内联 `on*` 处理器；站主指示「全做了」后完成全量迁移并收紧强制策略。

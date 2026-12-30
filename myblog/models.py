@@ -21,7 +21,12 @@ class Post(db.Model):
     author = db.relationship("User", primaryjoin="Post.author_id == User.id",
                              foreign_keys=[author_id], viewonly=True)
     created_at = db.Column(db.DateTime, default=utcnow)
-    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+    # v7.9.0：「更新于」真相源。去掉 onupdate —— 此前任何 UPDATE（含阅读量 +1 的
+    # commit）都会刷新它，导致「更新于」实际是「最后浏览时间」。现在只在正文/标题
+    # 真正改动时由 update_post_core / rollback_post_core 显式写。
+    updated_at = db.Column(db.DateTime, default=utcnow)
+    # v7.9.0：更新说明（可选，文章页「更新于」旁展示；空串=只显示日期）
+    update_note = db.Column(db.String(300), default="")
     published = db.Column(db.Boolean, default=True)                # 是否发布
     # 定时发布时间：为空=立即发布/已发布；不为空且未来时间=定时待发布（到点后由后台线程翻 published）
     scheduled_at = db.Column(db.DateTime, nullable=True)

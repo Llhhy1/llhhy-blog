@@ -80,6 +80,91 @@ def clean_html(html):
     return cleaned
 
 
+# ---------- v7.9.0 自定义页脚代码白名单清洗 ----------
+# 与正文清洗（clean_html）**分开**：页脚代码的产品用途是贴统计脚本 / 自定义链接 /
+# 版权行，`<script>` 必须保留（去掉「贴统计代码」等于砍掉头号用途）。
+# 这里做的是「白名单之外全剥」：事件属性（on*）、javascript: 链接、未列入白名单的
+# 标签、含 url()/expression()/@import 的内联样式都会被清掉；正常 HTML 与
+# <script>（内联 / 外链）保持可用。
+_FOOTER_ALLOWED_TAGS = {
+    "p", "br", "hr", "div", "span", "a", "strong", "b", "em", "i", "u", "s",
+    "small", "sub", "sup", "code", "pre", "blockquote", "ul", "ol", "li",
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "img", "figure", "figcaption", "section", "header", "footer", "nav", "aside",
+    "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col",
+    "script", "noscript", "style", "iframe",
+}
+_FOOTER_ALLOWED_ATTRS = {
+    "a": ["href", "title", "target", "rel", "name"],
+    "img": ["src", "alt", "title", "width", "height", "loading"],
+    "script": ["src", "type", "async", "defer", "crossorigin", "integrity",
+               "referrerpolicy", "charset", "nomodule", "nonce"],
+    "iframe": ["src", "width", "height", "title", "loading", "allowfullscreen",
+               "frameborder", "allow", "referrerpolicy"],
+    "style": ["media"],
+    "th": ["colspan", "rowspan", "align", "scope"],
+    "td": ["colspan", "rowspan", "align"],
+    "col": ["span"],
+    "colgroup": ["span"],
+    "*": ["class", "id", "style"],
+}
+# style 属性 / <style> 块里的危险 CSS：外链加载、脚本执行、老 IE 行为。
+_FOOTER_CSS_BAD = re.compile(
+    r"(?i)expression\s*\(|javascript\s*:|@import|behavior\s*:|-moz-binding|url\s*\(")
+
+
+class _FooterCssSanitizer:
+    """只挡危险构造的极简 CSS 清洗器（项目未装 tinycss2，不引新依赖）。"""
+
+    def sanitize_css(self, css):
+        if _FOOTER_CSS_BAD.search(css or ""):
+            return ""
+        return css or ""
+
+
+_SCRIPT_BLOCK_RE = re.compile(r"(?is)<script\b[^>]*>.*?</script\s*>")
+_SCRIPT_TOKEN_RE = re.compile(r"@@LLHHY_FOOTER_SCRIPT_(\d+)@@")
+
+
+def sanitize_footer_html(html):
+    """v7.9.0：自定义页脚代码走 bleach 白名单清洗（保留 `<script>` 统计代码）。
+
+    - 保留：常规排版标签、链接/图片、`<script>`（内联与外链）、`<style>`、`<iframe>`；
+    - 剥离：`on*` 事件属性、`javascript:` / `data:` 等非 http(s)/mailto 协议、
+      未列入白名单的标签（如 `<object>` / `<embed>` / `<form>`）、危险内联样式；
+    - 文本内容与空白原样保留（`test_saved_verbatim` 的缩进语义不变）。
+
+    ⚠️ `<script>` 块**先整体摘出**再交给 bleach 清洗其余部分，最后原样放回：
+    bleach 会把 script 文本里的 `<` / `&` 转义成 `&lt;` / `&amp;`，而统计脚本里
+    `a && b`、`i < len` 极其常见 —— 转义后脚本直接语法错误、静默失效。
+    script 内容本就是站主有意执行的 JS，白名单对它没有意义，原样保留即可。
+    """
+    if not html:
+        return ""
+    scripts = []
+
+    def _stash(m):
+        scripts.append(m.group(0))
+        return "@@LLHHY_FOOTER_SCRIPT_%d@@" % (len(scripts) - 1)
+
+    text = _SCRIPT_BLOCK_RE.sub(_stash, html)
+    cleaned = bleach.clean(
+        text, tags=_FOOTER_ALLOWED_TAGS, attributes=_FOOTER_ALLOWED_ATTRS,
+        protocols=["http", "https", "mailto"],
+        css_sanitizer=_FooterCssSanitizer(), strip=True,
+    )
+    if scripts:
+        cleaned = _SCRIPT_TOKEN_RE.sub(lambda m: scripts[int(m.group(1))], cleaned)
+    # css_sanitizer 判危险后返回空串，bleach 会留下空的 style="" —— 一并去掉
+    cleaned = re.sub(r"\s+style=([\"'])\1", "", cleaned, flags=re.I)
+    # <style> 块里的 CSS 是标签文本、不经 css_sanitizer，单独查危险构造后整块丢弃
+    return re.sub(
+        r"(?is)<style\b[^>]*>.*?</style>",
+        lambda m: "" if _FOOTER_CSS_BAD.search(m.group(0)) else m.group(0),
+        cleaned,
+    )
+
+
 # v7.3.0 正文图片尺寸占位（防 CLS）：
 #   `loading="lazy"` 的图在真正加载前高度为 0，加载后把下面的文字整体顶下去。
 #   媒体库上传时已用 Pillow 记下宽高（MediaAsset.width/height），渲染时按 src 一次

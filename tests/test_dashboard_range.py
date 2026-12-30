@@ -43,10 +43,16 @@ def test_dashboard_range_param(client):
 
 
 def test_dashboard_wow_delta_present(client):
-    """卡片环比含 vs 上周同期（wow）字段，前端「vs 上周」维度依赖它。"""
+    """卡片环比含 vs 上周同期（wow）字段，前端「vs 上周」维度依赖它。
+
+    v7.9.0 脱敏：订阅数属内部运营指标，公开接口不再下发 `subs_wow`（及订阅相关 metrics）。
+    """
     r = client.get("/api/stats/dashboard?range=30")
     assert r.status_code == 200
     d = r.get_json()
     assert "deltas" in d
-    for k in ("pv_wow", "uv_wow", "subs_wow", "comments_wow", "posts_wow"):
+    for k in ("pv_wow", "uv_wow", "comments_wow", "posts_wow"):
         assert k in d["deltas"]
+    assert "subs_wow" not in d["deltas"], "v7.9.0 起公开驾驶舱不下发订阅环比"
+    for k in ("subs_total", "new_subs_today", "comments_unread"):
+        assert k not in d["metrics"], f"v7.9.0 起公开驾驶舱不下发内部指标 {k}"

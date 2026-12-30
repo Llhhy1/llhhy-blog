@@ -21,6 +21,11 @@
           <span> · {{ post.views }} 阅读</span>
           <span v-if="post.word_count"> · 📖 {{ post.word_count }} 字 / {{ post.reading_minutes }} 分钟</span>
         </p>
+        <!-- v7.9.0 文章更新标记：跨天更新显示「更新于 YYYY-MM-DD」；填了更新说明则一并显示（同日也会显示） -->
+        <p v-if="showUpdated" class="post-updated">
+          <span class="post-updated-tag">🔄 更新于 {{ (post.updated_at || "").slice(0, 10) }}</span>
+          <span v-if="post.update_note" class="post-updated-note">{{ post.update_note }}</span>
+        </p>
         <!-- v7.2.0 读者在场感 · 继续阅读：本地有该篇进度时才出现；点击才滚动，绝不自动跳 -->
         <div v-if="resumeRatio !== null" class="ra-resume ra-resume-inline">
           <span class="ra-resume-text">{{ t("ra_resume_last", { p: resumePct }) }}</span>
@@ -184,6 +189,13 @@ import { isFav, syncFav, toggleFav } from "../lib/favorites.js";
 const route = useRoute();
 const router = useRouter();
 const post = ref(null);
+// v7.9.0 文章更新标记：跨天更新显示日期；填了更新说明则同日也显示
+const showUpdated = computed(() => {
+  const p = post.value;
+  if (!p || !p.updated_at) return false;
+  if (p.update_note) return true;
+  return !!(p.created_at && p.updated_at.slice(0, 10) !== p.created_at.slice(0, 10));
+});
 // v7.4.0 收藏：按钮态来自共享响应式集合（服务端 ReaderAction 为真值）
 const faved = computed(() => isFav(post.value && post.value.slug));
 async function onToggleFav() {
@@ -646,6 +658,19 @@ watch(() => route.params.slug, () => {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   margin-top: 18px;
 }
+
+/* v7.9.0 文章更新标记（更新于 + 更新说明） */
+.post-updated {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+  margin: 0 0 16px; padding: 8px 12px;
+  font-size: var(--type-xs, 12px); line-height: var(--leading-normal, 1.5);
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm, 8px);
+}
+.post-updated-tag { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.post-updated-note { color: var(--text); }
 
 /* v3.17.0：AI 摘要块 */
 .ai-summary {

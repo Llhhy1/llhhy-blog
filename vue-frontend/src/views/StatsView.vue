@@ -4,10 +4,10 @@
          —— 驾驶舱的每张卡都带自己的数字，页首重复一遍文章数没有信息量。 -->
     <div v-if="chapterOn()" class="zh-page-head">
       <span class="zh-page-eyebrow">{{ chapterLabels().stats_en || 'STATS' }}</span>
-      <h1 class="zh-page-title">运营驾驶舱</h1>
+      <h1 class="zh-page-title">数据统计</h1>
       <span class="zh-page-seal">近 {{ range }} 天</span>
     </div>
-    <h1 v-else class="page-title">📊 运营驾驶舱</h1>
+    <h1 v-else class="page-title">📊 数据统计</h1>
 
     <!-- v4.7.0 站点概览：原首页 bento 六卡的接盘处。
          刻意放在 `v-if="!loaded"` **之外** —— 它读的是 /api/site（App.vue 已并入 store），
@@ -210,8 +210,9 @@
 
     <p class="stats-tip" v-if="loaded">数据实时累计：每次打开页面/切换页面记一次访问；区域属地由服务器异步识别。最后更新 {{ s.generated_at }}</p>
 
-    <!-- v4.7.0 年度回顾：原独立「回顾」页（/annual）的核心内容并入此处，
-         顶栏因此少一项。/annual 路由保留可直达（含访客地图，本区块不放它）。 -->
+    <!-- v7.9.0 统计与年报合并：原独立「/annual」页的全部区块（年度统计、月度发文、
+         最热文章、高频标签、访客地图、访客地域榜、成就徽章）并入本页；/annual 路由
+         已改为重定向到 /stats。 -->
     <section class="stats-card annual-review" aria-label="年度回顾">
       <h3>
         📅 {{ annual ? annual.year : '' }} 年度回顾
@@ -226,7 +227,7 @@
         <div class="ov-grid">
           <div class="ov-cell"><span class="ov-k">发文</span><span class="ov-v">{{ annual.posts }}</span></div>
           <div class="ov-cell"><span class="ov-k">阅读</span><span class="ov-v">{{ fmt(annual.views) }}</span></div>
-          <div class="ov-cell"><span class="ov-k">评论</span><span class="ov-v">{{ annual.comments }}</span></div>
+          <div class="ov-cell"><span class="ov-k">评论</span><span class="ov-v">{{ fmt(annual.comments) }}</span></div>
           <div class="ov-cell"><span class="ov-k">字数</span><span class="ov-v">{{ fmt(annual.words) }}</span></div>
           <div class="ov-cell"><span class="ov-k">访客</span><span class="ov-v">{{ fmt(annual.visitors) }}</span></div>
         </div>
@@ -257,11 +258,45 @@
             <p v-if="!annual.tags.length" class="stats-empty">这一年没有标签</p>
             <div v-else class="search-tags">
               <router-link v-for="t in annual.tags" :key="t.slug" class="search-tag"
-                           :to="`/tags/${t.slug}`">{{ t.name }}<span class="search-count">{{ t.count }}</span></router-link>
+                           :to="`/tag/${t.slug}`">{{ t.name }}<span class="search-count">{{ t.count }}</span></router-link>
             </div>
-            <router-link to="/annual" class="ar-more">查看完整年度回顾（含访客地图）→</router-link>
           </div>
         </div>
+
+        <!-- 访客地图（DataV 合规底图，后端缓存；仅省级聚合，失败降级为地域榜） -->
+        <h4 class="ar-sub">🗺️ 访客地图 <em class="ar-badge-count">近一年 · 按省</em></h4>
+        <div v-if="geoLoading" class="stats-empty">地图数据加载中…</div>
+        <template v-else-if="!geoFailed && geoPaths.length">
+          <svg class="geo-svg" viewBox="0 0 640 500" role="img" aria-label="访客省份分布地图">
+            <path v-for="p in geoPaths" :key="p.name" :d="p.d" class="geo-prov"
+                  :fill="p.count ? heatColor(p.count) : 'var(--surface-2)'"
+                  stroke="var(--border)" stroke-width="0.5">
+              <title>{{ p.name }}：{{ p.count ? p.count + ' 次访问' : '暂无访问' }}</title>
+            </path>
+          </svg>
+          <p class="ar-badge-tip">底图：阿里云 DataV 行政区划（含港澳台及南海诸岛）· 仅按省级聚合，不含任何个人位置数据</p>
+        </template>
+        <p v-else class="stats-empty">地图底图加载失败，请参考下方地域榜</p>
+
+        <h4 class="ar-sub">🌏 访客地域 TOP 8 <em class="ar-badge-count">省级 / 国家</em></h4>
+        <div class="ar-regions">
+          <div v-for="r in annual.regions" :key="r.region" class="ar-region">
+            <span class="ar-rname" :title="r.region">{{ r.region }}</span>
+            <span class="ar-rbar"><i :style="{ width: regionW(r.count) }"></i></span>
+            <span class="ar-rnum">{{ r.count }}</span>
+          </div>
+          <p v-if="!annual.regions.length" class="stats-empty">该年暂无地域数据</p>
+        </div>
+
+        <h4 class="ar-sub">🏅 成就徽章 <em class="ar-badge-count">{{ ms.unlocked }}/{{ ms.total }}</em></h4>
+        <div class="ar-badges">
+          <div v-for="b in ms.items" :key="b.id" class="ar-badge" :class="{ on: b.unlocked }" :title="b.desc">
+            <span class="ar-badge-icon">{{ b.icon }}</span>
+            <span class="ar-badge-name">{{ b.name }}</span>
+            <span class="ar-badge-prog">{{ b.unlocked ? '已解锁' : b.current + '/' + b.target }}</span>
+          </div>
+        </div>
+        <p class="ar-badge-tip">连续更新 {{ ms.streak }} 天 · 开博 {{ ms.running_days }} 天</p>
       </template>
       <p v-else class="stats-empty">年度数据暂不可用</p>
     </section>
@@ -287,14 +322,13 @@ const s = ref({
 const cards = computed(() => {
   const m = s.value.metrics || {};
   const d = s.value.deltas || {};
+  // v7.9.0 脱敏：订阅数 / 待审评论数 / 爬虫等内部运营指标不再下发给公开页面，
+  // 卡片只保留读者也看得到的公开指标。
   return [
     { icon: "👁", label: "今日访问 PV", value: m.pv_today, delta: d.pv_dod, deltaWow: d.pv_wow },
     { icon: "🧭", label: "今日访客 UV", value: m.uv_today, delta: d.uv_dod, deltaWow: d.uv_wow },
-    { icon: "🔔", label: "今日新增订阅", value: m.new_subs_today, delta: d.subs_dod, deltaWow: d.subs_wow },
     { icon: "💬", label: "今日新增评论", value: m.new_comments_today, delta: d.comments_dod, deltaWow: d.comments_wow },
     { icon: "✍️", label: "今日新文", value: m.new_posts_today, delta: d.posts_dod, deltaWow: d.posts_wow },
-    { icon: "📨", label: "订阅总数", value: m.subs_total },
-    { icon: "📬", label: "未读评论", value: m.comments_unread },
     { icon: "📚", label: "文章总数", value: m.posts_total },
   ];
 });
@@ -475,11 +509,77 @@ async function loadAnnual(year) {
 }
 const maxMonth = computed(() => Math.max(1, ...((annual.value && annual.value.months) || [0])));
 const annualYears = computed(() => ((annual.value && annual.value.years) || []).slice().sort((a, b) => b - a));
+function regionW(n) {
+  const max = Math.max(1, ...((annual.value && annual.value.regions) || []).map((r) => r.count));
+  return Math.max(4, Math.round((n / max) * 100)) + "%";
+}
+
+// ---------- v7.9.0 年度回顾合并：成就徽章 + 访客地图（原 AnnualView 逻辑搬入） ----------
+const ms = ref({ unlocked: 0, total: 0, items: [], streak: 0, running_days: 0 });
+const geoLoading = ref(false);
+const geoFailed = ref(false);
+const geoPaths = ref([]);
+const geoMax = ref(1);
+let geoTried = false;
+async function loadMap() {
+  if (geoTried) return;
+  geoTried = true;
+  geoLoading.value = true;
+  try {
+    const [g, d] = await Promise.all([
+      fetch("/api/geo/china.json").then((r) => { if (!r.ok) throw new Error("geo unavailable"); return r.json(); }),
+      apiGet("/api/geo/visitors?days=365").catch(() => ({ provinces: [] })),
+    ]);
+    buildMap(g, (d && d.provinces) || []);
+  } catch (e) {
+    geoFailed.value = true;
+  } finally {
+    geoLoading.value = false;
+  }
+}
+function buildMap(g, provinces) {
+  const feats = (g && g.features) || [];
+  const proj = ([lng, lat]) => [lng, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * 180 / Math.PI];
+  let minX = 180, minY = 90, maxX = -180, maxY = -90;
+  feats.forEach((f) => {
+    const polys = f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [f.geometry.coordinates];
+    polys.forEach((pl) => pl.forEach((ring) => ring.forEach((pt) => {
+      const [x, y] = proj(pt);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    })));
+  });
+  const W = 640, H = 500, pad = 6;
+  const s = Math.min((W - pad * 2) / (maxX - minX), (H - pad * 2) / (maxY - minY));
+  const cnt = {};
+  provinces.forEach((p) => { cnt[p.name] = p.count; });
+  geoPaths.value = feats.map((f) => {
+    const polys = f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [f.geometry.coordinates];
+    let d = "";
+    polys.forEach((pl) => pl.forEach((ring) => {
+      ring.forEach((pt, i) => {
+        const [x, y] = proj(pt);
+        d += (i ? "L" : "M") + (pad + (x - minX) * s).toFixed(1) + " " + (pad + (maxY - y) * s).toFixed(1);
+      });
+      d += "Z";
+    }));
+    const name = (f.properties && f.properties.name) || "";
+    return { name, d, count: cnt[name] || 0 };
+  });
+  geoMax.value = Math.max(1, ...geoPaths.value.map((p) => p.count));
+}
+function heatColor(c) {
+  const t = Math.min(1, Math.max(0, c / geoMax.value));
+  return `color-mix(in srgb, var(--accent) ${Math.round(25 + t * 75)}%, var(--surface-2))`;
+}
 
 onMounted(() => {
   load();
   // v4.7.0：年度回顾与驾驶舱并发拉，互不阻塞
   loadAnnual(0);
+  // v7.9.0：成就徽章 / 访客地图独立请求，失败不影响页面主体
+  apiGet("/api/milestones").then((r) => { if (r) ms.value = r; }).catch(() => {});
+  loadMap();
 });
 </script>
 
@@ -534,10 +634,31 @@ a.ov-cell:hover { transform: translateY(-2px); border-color: var(--accent, #196d
 .ar-list a { flex: 1; min-width: 0; color: var(--text, #222); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ar-list a:hover { color: var(--accent, #196ddd); }
 .ar-num { color: var(--text-muted, #8a8f98); font-size: var(--type-xs, 12px); flex-shrink: 0; }
-.ar-more { display: inline-block; margin-top: 12px; font-size: var(--type-xs, 12px); color: var(--accent, #196ddd); text-decoration: none; }
+/* v7.9.0 年度回顾合并：访客地图 / 地域榜 / 成就徽章（原 AnnualView 样式搬入，全部走令牌） */
+.geo-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+.geo-prov { cursor: default; }
+.ar-regions { display: flex; flex-direction: column; gap: 8px; }
+.ar-region { display: grid; grid-template-columns: 84px 1fr 46px; align-items: center; gap: 10px; font-size: var(--type-sm, 13px); }
+.ar-rname { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-rbar { background: var(--surface-2); border-radius: 999px; height: 8px; overflow: hidden; }
+.ar-rbar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width var(--transition, 160ms ease); }
+.ar-rnum { text-align: right; color: var(--text-muted); }
+.ar-badge-count { font-style: normal; color: var(--text-muted); font-size: var(--type-sm, 13px); margin-left: 6px; font-weight: 400; }
+.ar-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; }
+.ar-badge { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-md, 12px); background: var(--surface-2);
+  filter: grayscale(1); opacity: .5;
+  transition: transform var(--transition, 160ms ease), opacity var(--transition, 160ms ease); }
+.ar-badge.on { filter: none; opacity: 1; background: var(--surface); border-color: var(--accent); }
+.ar-badge.on:hover { transform: translateY(-2px); }
+.ar-badge-icon { font-size: var(--type-xl, 22px); line-height: var(--leading-flat, 1); }
+.ar-badge-name { font-size: var(--type-sm, 12.5px); font-weight: 600; }
+.ar-badge-prog { font-size: var(--type-2xs, 11px); color: var(--text-muted); }
+.ar-badge-tip { margin: 12px 0 0; font-size: var(--type-xs, 12px); color: var(--text-faint); }
 @media (max-width: 640px) {
   .ov-since { grid-column: span 1; }
   .ar-switch { float: none; margin-top: 6px; }
+  .ar-region { grid-template-columns: 72px 1fr 40px; }
 }
 /* ===== 概览指标卡片 ===== */
 .dash-cards {

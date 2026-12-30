@@ -12,6 +12,7 @@ import theme_bundles as bundles
 # v4.5.0 首页壁纸。单向依赖（theme 不引用 site），不构成包级循环。
 from .theme import _wallpaper
 import stats  # myblog/stats.py：client_ip（友链申请归属地）
+from utils import sanitize_footer_html  # v7.9.0 页脚代码出口白名单清洗
 
 def _nav_entry_items():
     """v4.1.0：多条外部入口（过滤「未启用」与「地址非法」的条目）。
@@ -128,10 +129,11 @@ def site():
         "site_description": s.get("site_description", ""),
         "about_content": clean_html(s.get("about_content", "")),
         "footer_text": s.get("footer_text", ""),
-        # v5.4.5 自定义页脚代码：站主原样写的 HTML（统计/links/版权声明）。
+        # v5.4.5 自定义页脚代码：站主写的 HTML（统计/links/版权声明）。
         # 只有超管能写（admin/settings.py 的 /settings 是 super_required），
         # 前台用「插入后重建 script」的方式渲染，所以 <script> 真的会跑。
-        "footer_html": s.get("footer_html", ""),
+        # v7.9.0：出口再过一遍白名单清洗（旧库存量值 / 直接改库的脏值也在出口被兜住）。
+        "footer_html": sanitize_footer_html(s.get("footer_html", "")),
         "beian_code": s.get("beian_code", ""),
         "accent_color": s.get("accent_color", "#196ddd"),
         "weather_city": s.get("weather_city", "北京"),

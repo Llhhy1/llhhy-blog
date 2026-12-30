@@ -13,6 +13,7 @@ from .render import (  # noqa: F401
     _ALLOWED_TAGS,
     _ALLOWED_ATTRS,
     clean_html,
+    sanitize_footer_html,
     _upgrade_img_avif,
     render_markdown,
     _RENDER_VERSION,

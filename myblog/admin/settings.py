@@ -3,7 +3,7 @@
 from ._helpers import admin_required, log_audit, super_required, admin_bp     # 同一蓝图对象
 from flask import flash, jsonify, redirect, render_template, request, send_file, url_for
 from models import Setting, db
-from utils import fmt_bj, get_setting, site_base
+from utils import fmt_bj, get_setting, sanitize_footer_html, site_base
 from _time import utcnow
 import logging
 import os
@@ -185,16 +185,18 @@ def settings():
                     continue
                 val = raw
             elif f == "footer_html":
-                # v5.4.5 自定义页脚代码：**只限量，不清洗**。这段值的用途就是原样输出
-                # HTML/`<script>`（统计代码、自定义链接），清洗等于砍掉功能。
-                # 权限侧已经收口：本路由是 @super_required，普通管理员进不来；
-                # 写坏了也有兜底 —— 超管自己看得到页脚，且值本身在配置快照里可回滚。
+                # v5.4.5 自定义页脚代码：只限量 + 权限收口（@super_required）。
+                # v7.9.0：改为 bleach 白名单清洗后再落库（保留 <script> 统计代码，
+                # 剥离 on* 事件属性 / javascript: 协议 / 未列入白名单的标签 / 危险样式）。
+                # 权限侧不变：普通管理员仍进不来；清洗是「手滑粘贴了来路不明代码」的纵深防御。
                 raw = request.form.get(f, "") or ""
                 if len(raw) > FOOTER_HTML_MAX:
                     flash("自定义页脚代码超出 %d 字符上限（当前 %d 字符），已保留原值。"
                           % (FOOTER_HTML_MAX, len(raw)), "error")
                     continue
-                val = raw
+                val = sanitize_footer_html(raw)
+                if val != raw:
+                    flash("自定义页脚代码已按白名单清洗：不允许的标签/属性或危险样式已被移除（<script> 保留）。", "error")
             else:
                 val = request.form.get(f, "")
             row = Setting.query.filter_by(key=f).first()

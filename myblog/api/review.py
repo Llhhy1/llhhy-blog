@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v3.17.0：年度回顾 + 访客地域榜（公开只读聚合，供 /annual 页面使用）。
+"""v3.17.0：年度回顾 + 访客地域榜（公开只读聚合，供 /stats 统计页年度回顾区块使用；v7.9.0 起原 /annual 页已并入 /stats）。
 
 约束与设计：
 - 纯读、无写、无表结构变更（符合「能不改表就不改」项目纪律）。
@@ -19,6 +19,7 @@ from sqlalchemy import func
 from .common import api_bp
 from models import db, Post, Comment, Category, Tag, VisitLog, visible_posts_query
 from _time import utcnow
+import stats  # v7.9.0：公开属地脱敏（public_region / public_regions）
 
 # v3.18.5：本模块原自建 _visible_posts()，只过滤 published + scheduled_at，
 # 漏了 in_trash / is_private → 隐私空间与回收站文章的标题、slug 可被匿名枚举。
@@ -78,8 +79,10 @@ def annual_review():
                         VisitLog.region != "")
                 .group_by(VisitLog.region)
                 .order_by(func.count(VisitLog.id).desc())
-                .limit(8).all())
-        regions = [{"region": r or "未知", "count": n} for r, n in rows]
+                .limit(200).all())
+        raw_regions = [{"region": r or "未知", "count": n} for r, n in rows]
+        # v7.9.0 脱敏：公开年度榜只展示省级/国家粒度（城市/州细节不外露），合并后取 TOP 8
+        regions = stats.public_regions(raw_regions, 8)
     except Exception:
         regions = []
 
@@ -175,6 +178,8 @@ _PROV_ALIAS = {
     "内蒙古": "内蒙古自治区", "广西": "广西壮族自治区", "西藏": "西藏自治区",
     "宁夏": "宁夏回族自治区", "新疆": "新疆维吾尔自治区",
     "香港": "香港特别行政区", "澳门": "澳门特别行政区",
+    # v7.9.0：public_region() 输出的是「中国香港/中国澳门/中国台湾」写法
+    "中国香港": "香港特别行政区", "中国澳门": "澳门特别行政区", "中国台湾": "台湾省",
 }
 _GEO_DATA_URL = "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json"
 
@@ -194,7 +199,10 @@ def geo_visitors():
             .order_by(func.count(VisitLog.id).desc()).limit(500).all())
     prov = {}
     for region, n in rows:
-        name = (region or "").split("·")[0].strip()
+        # v7.9.0：属地统一走 stats.public_region()（省级/国家粒度）。旧实现按 "·" 切分，
+        # 而 VisitLog.region 实际存的是 short_region() 归一后的「广东潮州」（无分隔符），
+        # 大量行匹配不到别名被静默丢掉。
+        name = stats.public_region(region)
         full = _PROV_ALIAS.get(name)
         if full:
             prov[full] = prov.get(full, 0) + n

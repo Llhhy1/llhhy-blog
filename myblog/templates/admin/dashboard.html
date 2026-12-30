@@ -1,86 +1,116 @@
 {% extends "admin/base.html" %}
 {% from "admin/_components.html" import btn, empty_state %}
-{% block title %}后台仪表盘{% endblock %}
+{% block title %}仪表盘{% endblock %}
 {% block content %}
-  <!-- 渐变欢迎卡（外层大框） -->
-  <div class="section-box">
-    <div class="hero-card">
-      <h2>👋 欢迎回来，{{ current_user.username if current_user else '管理员' }}</h2>
-      <p>站点共有 {{ total_posts }} 篇文章、{{ total_comments }} 条评论，累计访问 {{ summary.total_visits }} 次。今天也要元气满满地更新呀～</p>
-      <div class="hero-actions">
-        <a class="btn" href="{{ url_for('admin.quick_write') }}">⚡ 随手写</a>
-        <a class="btn" href="{{ url_for('admin.new_post') }}">✏️ 写新文章</a>
-        {{ btn('📈 访问统计', url_for('admin.stats')) }}
-        <a class="btn ghost" href="{{ url_for('main.index') }}" target="_blank">🌐 查看前台</a>
-      </div>
+<div class="dash">
+  {# v7.9.0 后台视觉重做：去渐变欢迎卡 / 胶囊按钮 / 装饰圆，改中性细边 + 数据卡 + 线性图标 #}
+  <header class="dash-head">
+    <div>
+      <h1 class="dash-title">仪表盘</h1>
+      <p class="dash-sub">{{ total_posts }} 篇文章 · {{ total_comments }} 条评论 · 累计访问 {{ summary.total_visits }} 次</p>
     </div>
-  </div>
+    <div class="dash-head-actions">
+      <a class="btn ghost" href="{{ url_for('main.index') }}" target="_blank" rel="noopener">
+        <svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+        查看前台
+      </a>
+      <a class="btn" href="{{ url_for('admin.new_post') }}">
+        <svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        写新文章
+      </a>
+    </div>
+  </header>
 
-  <!-- 新消息提醒卡 -->
   {% if pending_comments or pending_guestbook %}
-  <div class="section-box">
-    <div class="notify-cards">
-      {% if pending_comments %}
-      <a class="notify-card" href="{{ url_for('admin.comments') }}">
-        <span class="notify-ico">💬</span>
-        <span class="notify-num">{{ pending_comments }}</span>
-        <span class="notify-label">条新评论未读</span>
-      </a>
-      {% endif %}
-      {% if pending_guestbook %}
-      <a class="notify-card" href="{{ url_for('admin.manage_guestbook') }}">
-        <span class="notify-ico">📝</span>
-        <span class="notify-num">{{ pending_guestbook }}</span>
-        <span class="notify-label">条新留言未读</span>
-      </a>
-      {% endif %}
-    </div>
+  <div class="dash-alerts">
+    {% if pending_comments %}
+    <a class="dash-alert" href="{{ url_for('admin.comments') }}">
+      <span class="dash-alert-ico"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+      <span><b>{{ pending_comments }}</b> 条新评论未读</span>
+      <span class="dash-alert-arrow">去处理 →</span>
+    </a>
+    {% endif %}
+    {% if pending_guestbook %}
+    <a class="dash-alert" href="{{ url_for('admin.manage_guestbook') }}">
+      <span class="dash-alert-ico"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+      <span><b>{{ pending_guestbook }}</b> 条新留言未读</span>
+      <span class="dash-alert-arrow">去处理 →</span>
+    </a>
+    {% endif %}
   </div>
   {% endif %}
 
-  <!-- 概览统计卡（外层大框，内部 2x2） -->
-  <div class="section-box">
-    <div class="stat-cards">
-      <div class="stat-card">
-        <span class="stat-ico">🌏</span>
-        <span class="stat-num">{{ summary.total_visits }}</span>
-        <span class="stat-label">累计访问</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-ico">🔥</span>
-        <span class="stat-num">{{ summary.today_visits }}</span>
-        <span class="stat-label">今日访问（{{ summary.today_date }}）</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-ico">📝</span>
-        <span class="stat-num">{{ total_posts }}</span>
-        <span class="stat-label">文章总数</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-ico">💬</span>
-        <span class="stat-num">{{ total_comments }}</span>
-        <span class="stat-label">评论总数{% if pending %}（{{ pending }} 待审）{% endif %}</span>
-      </div>
+  <section class="dash-metrics" aria-label="站点概览">
+    <div class="dash-metric">
+      <span class="dash-metric-label">累计访问</span>
+      <span class="dash-metric-value">{{ summary.total_visits }}</span>
     </div>
-  </div>
+    <div class="dash-metric">
+      <span class="dash-metric-label">今日访问</span>
+      <span class="dash-metric-value">{{ summary.today_visits }}</span>
+      <span class="dash-metric-foot">{{ summary.today_date }}</span>
+    </div>
+    <div class="dash-metric">
+      <span class="dash-metric-label">文章</span>
+      <span class="dash-metric-value">{{ total_posts }}</span>
+    </div>
+    <div class="dash-metric">
+      <span class="dash-metric-label">评论</span>
+      <span class="dash-metric-value">{{ total_comments }}</span>
+      {% if pending %}<span class="dash-metric-foot">{{ pending }} 条待审</span>{% endif %}
+    </div>
+  </section>
+
+  <nav class="dash-quick" aria-label="快捷入口">
+    <a class="dash-tile" href="{{ url_for('admin.quick_write') }}">
+      <span class="dash-tile-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></span>
+      <span class="dash-tile-text">
+        <span class="dash-tile-title">随手写</span>
+        <span class="dash-tile-desc">只写正文，回车即发</span>
+      </span>
+    </a>
+    <a class="dash-tile" href="{{ url_for('admin.my_posts') }}">
+      <span class="dash-tile-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></span>
+      <span class="dash-tile-text">
+        <span class="dash-tile-title">文章管理</span>
+        <span class="dash-tile-desc">筛选、编辑与批量操作</span>
+      </span>
+    </a>
+    <a class="dash-tile" href="{{ url_for('admin.stats') }}">
+      <span class="dash-tile-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span>
+      <span class="dash-tile-text">
+        <span class="dash-tile-title">访问统计</span>
+        <span class="dash-tile-desc">流量、来源与地域</span>
+      </span>
+    </a>
+    <a class="dash-tile" href="{{ url_for('admin.content_calendar') }}">
+      <span class="dash-tile-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>
+      <span class="dash-tile-text">
+        <span class="dash-tile-title">内容日历</span>
+        <span class="dash-tile-desc">发布节奏一览</span>
+      </span>
+    </a>
+  </nav>
 
   <div class="dash-grid">
-    <div class="panel section-box">
-      <h3>📚 全部文章（筛选 / 分页）</h3>
-      <!-- 筛选表单（v2.8.0）：关键词 + 状态 + 分类 -->
-      <form method="get" class="filter-form">
+    <section class="panel dash-posts">
+      <div class="dash-panel-head">
+        <h2>全部文章</h2>
+        <a href="{{ url_for('admin.my_posts') }}">管理全部 →</a>
+      </div>
+      <form method="get" class="dash-filter">
         <span class="ff-field">
-          <span class="ff-icon">🔍</span>
-          <input aria-label="搜索标题或正文" type="text" name="q" value="{{ filter_q or '' }}" placeholder="搜索标题/正文">
+          <span class="ff-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+          <input aria-label="搜索标题或正文" type="text" name="q" value="{{ filter_q or '' }}" placeholder="搜索标题 / 正文">
         </span>
-        <select name="status">
+        <select name="status" aria-label="按状态筛选">
           <option value="">全部状态</option>
           <option value="published" {% if filter_status=='published' %}selected{% endif %}>已发布</option>
           <option value="draft" {% if filter_status=='draft' %}selected{% endif %}>草稿</option>
           <option value="scheduled" {% if filter_status=='scheduled' %}selected{% endif %}>定时</option>
           <option value="pinned" {% if filter_status=='pinned' %}selected{% endif %}>置顶</option>
         </select>
-        <select name="category_id">
+        <select name="category_id" aria-label="按分类筛选">
           <option value="">全部分类</option>
           {% for c in cats %}
             <option value="{{ c.id }}" {% if filter_cat and filter_cat|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
@@ -151,7 +181,7 @@
         </table>
       </div>
       {% if pagination and pagination.pages > 1 %}
-      <nav class="pagination">
+      <nav class="pagination" aria-label="文章分页">
         {% if pagination.page > 1 %}
           <a href="{{ url_for('admin.dashboard', page=pagination.page-1, q=filter_q, status=filter_status, category_id=filter_cat) }}">← 上一页</a>
         {% else %}<span class="disabled">← 上一页</span>{% endif %}
@@ -161,12 +191,14 @@
         {% else %}<span class="disabled">下一页 →</span>{% endif %}
       </nav>
       {% endif %}
-    </div>
+    </section>
 
-    <div class="dash-side">
-      <!-- 今日访客区域 TOP5 -->
-      <div class="panel section-box">
-        <h3>🌏 今日访客区域 TOP5</h3>
+    <aside class="dash-side">
+      <section class="panel">
+        <div class="dash-panel-head">
+          <h3>今日访客区域</h3>
+          <a href="{{ url_for('admin.stats') }}">完整统计 →</a>
+        </div>
         {% if summary.regions_today %}
           <ul class="mini-rank">
             {% for r in summary.regions_today[:5] %}
@@ -178,15 +210,16 @@
             </li>
             {% endfor %}
           </ul>
-          <a class="panel-more" href="{{ url_for('admin.stats') }}">查看完整统计 →</a>
         {% else %}
           {{ empty_state('今日暂无访问，等访客来逛逛～') }}
         {% endif %}
-      </div>
+      </section>
 
-      <!-- 最近评论 -->
-      <div class="panel section-box">
-        <h3>💬 最近评论</h3>
+      <section class="panel">
+        <div class="dash-panel-head">
+          <h3>最近评论</h3>
+          <a href="{{ url_for('admin.comments') }}">全部评论 →</a>
+        </div>
         {% if recent_comments %}
           <ul class="mini-comments">
             {% for c in recent_comments %}
@@ -197,21 +230,11 @@
             </li>
             {% endfor %}
           </ul>
-          <a class="panel-more" href="{{ url_for('admin.comments') }}">查看全部评论 →</a>
         {% else %}
           <p class="stats-empty">还没有评论</p>
         {% endif %}
-      </div>
-
-      <!-- 快捷操作 -->
-      <div class="panel section-box">
-        <h3>⚡ 快捷操作</h3>
-        <div class="quick-links">
-          <a href="{{ url_for('admin.new_post') }}">✏️ 写文章</a>
-          <a href="{{ url_for('admin.change_password') }}">🔑 改密码</a>
-          <a href="{{ url_for('main.index') }}" target="_blank">🌐 回前台</a>
-        </div>
-      </div>
-    </div>
+      </section>
+    </aside>
   </div>
+</div>
 {% endblock %}

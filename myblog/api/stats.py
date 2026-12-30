@@ -129,18 +129,20 @@ def stats_referrers():
     rows = (db.session.query(VisitLog.referrer, func.count(VisitLog.id))
             .filter(VisitLog.date >= since, VisitLog.is_bot.is_(False), VisitLog.referrer != "")
             .group_by(VisitLog.referrer)
-            .order_by(func.count(VisitLog.id).desc()).limit(50).all())
-    items = []
+            .order_by(func.count(VisitLog.id).desc()).limit(200).all())
+    # v7.9.0 脱敏：只回 origin（协议 + 域名），路径 / query / userinfo 一律不返回；
+    # 同一 origin 的不同写法合并计数后再取 TOP 10。
+    merged = {}
     for ref, n in rows:
-        try:
-            netloc = urllib.parse.urlsplit(ref).netloc.lower()
-        except Exception:
-            netloc = ""
+        origin = stats.public_referrer_origin(ref)
+        if not origin:
+            continue
+        netloc = urllib.parse.urlsplit(origin).netloc.lower()
         if not netloc or netloc in hosts:
             continue
-        items.append({"source": ref, "count": n})
-        if len(items) >= 10:
-            break
+        merged[origin] = merged.get(origin, 0) + int(n)
+    items = [{"source": src, "count": cnt}
+             for src, cnt in sorted(merged.items(), key=lambda kv: (-kv[1], kv[0]))[:10]]
     try:
         direct = (db.session.query(func.count(VisitLog.id))
                   .filter(VisitLog.date >= since, VisitLog.is_bot.is_(False), VisitLog.referrer == "")
@@ -161,7 +163,8 @@ def stats_summary():
     if not rate_limit(client_key("api_stats_summary"), limit=30, window=60):
         return jsonify({"error": "too_many_requests"}), 429
     try:
-        return jsonify(stats.compute_summary())
+        # v7.9.0 公开出口脱敏：白名单字段 + 属地省级 + 热搜词脱敏
+        return jsonify(stats.desensitize_summary(stats.compute_summary()))
     except Exception:
         # 与 /stats/dashboard 同一处理：异常详情只进日志，对外给不透明错误码
         # （str(e) 可能带库结构 / 文件路径）。
@@ -182,7 +185,8 @@ def stats_dashboard():
         range_days = request.args.get("range", 30, type=int)
         if range_days not in (7, 30, 90):
             range_days = 30
-        return jsonify(stats.compute_dashboard(range_days=range_days))
+        # v7.9.0 公开出口脱敏：去掉订阅/待审评论等内部指标 + 属地省级 + 热搜词脱敏
+        return jsonify(stats.desensitize_dashboard(stats.compute_dashboard(range_days=range_days)))
     except Exception:
         # v3.18.5：本接口未鉴权，原实现把 str(e) 回给调用方属信息泄露
         # （可暴露库结构/文件路径）。异常详情只写日志，对外给不透明错误码。

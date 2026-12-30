@@ -6,6 +6,8 @@
   <title>{% block title %}后台管理{% endblock %} · {{ settings.site_name or settings.site_title or '博客后台' }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}?v={{ admin_css_v }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='admin-pages.css') }}?v={{ admin_css_v }}">
+  {# v7.9.0 后台视觉重做：现代中性设计覆盖层，必须排在 admin.css / admin-pages.css 之后 #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin-ui.css') }}?v={{ admin_css_v }}">
   <style>
     html:not([data-theme=dark]):root { --accent: {{ accent_hex }} }
     :root { {{ theme_css }} }
@@ -86,7 +88,7 @@
         {# v4.2.0 访客日志：每次真实访问的 IP/属地/路径明细 + 拉黑。查看权同「访问统计」
            （admin_required），拉黑/解封在页面内是 super_required。 #}
         <a href="{{ url_for('admin.visit_logs') }}" class="{{ 'active' if ep == 'admin.visit_logs' }}"><span class="nav-emoji">👣</span>访客日志</a>
-        <a href="/annual" target="_blank" rel="noopener" title="前台年度回顾页（含访客地图、成就徽章）"><span class="nav-emoji">🗺️</span>访客地图</a>
+        <a href="/stats" target="_blank" rel="noopener" title="前台数据统计页（含年度回顾、访客地图、成就徽章）"><span class="nav-emoji">🗺️</span>数据统计</a>
         {% if current_user.is_super %}
         <a href="{{ url_for('admin.ai_summary') }}" class="{{ 'active' if ep == 'admin.ai_summary' }}"><span class="nav-emoji">🤖</span>AI 摘要</a>
         <a href="{{ url_for('admin.seo_console') }}" class="{{ 'active' if ep.startswith('admin.seo_') }}"><span class="nav-emoji">🔍</span>收录</a>
@@ -131,7 +133,7 @@
         <div class="side-avatar">{{ (current_user.username[0] if current_user else '?') | upper }}</div>
         <div class="side-user-info">
           <span class="side-user-name">{{ current_user.username if current_user else '未登录' }}</span>
-          <span class="side-user-role">{{ current_user.role_label if current_user else '—' }}</span>
+          <span class="side-user-role">{{ current_user.role_label if current_user else '—' }}{% if current_user %} · <a href="{{ url_for('admin.change_password') }}">改密码</a>{% endif %}</span>
         </div>
         <form method="post" action="{{ url_for('admin.logout') }}" class="side-logout-form" style="display:inline;margin:0;">
           {{ csrf_input() }}

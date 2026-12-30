@@ -690,6 +690,13 @@ def _register_template_context(app):
         total_views = db.session.query(db.func.sum(Post.views)).scalar() or 0
         total_comments = Comment.query.count()
         settings = {s.key: s.value for s in Setting.query.all()}
+        # v7.9.0：页脚代码（仅 SSR 登录/注册页经 base.html 输出）在出口统一过白名单清洗，
+        # 与写入侧（admin/settings.py）和 SPA 接口（api/site.py）同一实现。
+        try:
+            from utils import sanitize_footer_html
+            settings["footer_html"] = sanitize_footer_html(settings.get("footer_html", ""))
+        except Exception:  # noqa: S110  清洗失败时退回原值，不影响页面渲染（写入侧已清洗）
+            pass
         # 当前登录用户（后台用 user_id，前台也可用它判断登录态）
         current_user = None
         uid = session.get("user_id")

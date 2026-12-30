@@ -1005,6 +1005,20 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R199 · v7.9.0（公开统计脱敏 + footer_html 白名单清洗 + 更新标记迁移）安全审查
+
+> 后台视觉重做（`admin-ui.css` 覆盖层 + 仪表盘模板重写）：纯静态样式与 Jinja 模板变更，无新脚本文件、无新接口、无新依赖；仪表盘内联 SVG 为 `aria-hidden` 装饰图标，表单/CSRF/`data-confirm` 全部保留。
+
+**范围**：`myblog/stats.py`（`public_region` / `public_regions` / `public_keyword` / `public_searches` / `public_referrer_origin` / `desensitize_summary` / `desensitize_dashboard`）、`myblog/api/stats.py`（summary/dashboard/referrers 出口脱敏）、`myblog/api/review.py`（annual 地域省级化、geo/visitors 改走 `public_region`）、`myblog/utils/render.py`（`sanitize_footer_html` bleach 白名单 + 极简 CSS 过滤器）、`myblog/admin/settings.py` / `myblog/api/site.py` / `myblog/app.py`（页脚清洗三处接入）、`myblog/models.py` + `admin/_helpers.py` + `api/common.py` + 迁移 `a9c4e7b1d2f3`（`post.update_note` 列 + `updated_at` 语义修正）。无新路由、无权限变更、无新依赖。
+
+| 项 | 结论 |
+|---|---|
+| 公开统计脱敏 | `/api/stats/dashboard` 去掉 `subs_total`/`new_subs_today`/`new_subs_week`/`comments_unread` 与 `subs_dod`/`subs_wow`；`/api/stats/summary` 改白名单（去掉爬虫/设备/浏览器/环比/来源）；属地统一收敛到省级/国家并合并计数；`hot_searches` 过滤 `@`/URL/7 位以上连续数字/16 位以上字母数字串并截断 20 字；`/api/stats/referrers` 只回 origin 并合并同源；`/api/review/annual` 地域榜省级化；`/api/geo/visitors` 改用 `public_region`（修复按 `·` 切分导致大量行丢失） |
+| footer_html 清洗 | bleach 白名单（`tags`/`attributes`/`protocols` 显式列出）保留 `<script>`（内联 + 外链，产品用途=统计代码）；剥离 `on*`、`javascript:`/`data:`、`object`/`embed`/`form` 等白名单外标签、含 `url()`/`expression()`/`@import`/`behavior:` 的内联样式与 `<style>` 块；`<script>` 块先摘出再放回避免 bleach 转义 `<`/`&` 破坏脚本；保存、`/api/site`、SSR 三处接入（兜住存量脏值） |
+| 信任边界 | 未变：footer_html 仍仅超管可写（`@super_required`），清洗是「手滑粘贴来路不明代码」的纵深防御；`<script>` 本身仍可执行任意 JS（产品有意，写入权限即边界） |
+| 更新标记 | `update_note` 截断 300 字；`updated_at` 仅正文/标题改动时显式刷新（阅读量 +1 不再污染 sitemap lastmod / JSON-LD dateModified）；迁移把存量 `updated_at` 重置回 `created_at`（旧值已被阅读污染、不可分辨），down 只回滚结构 |
+| 残余风险 | 公开统计仍展示聚合计数（浏览量/访客数/热读/时段/趋势/在线近似值），属产品设计；搜索词为形态过滤（非语义脱敏），正常短词仍展示；页脚 `<iframe>` 允许外域嵌入（与 `<script>` 同级信任） |
+
 ## R198 · v7.8.0（严格 CSP：script-src 去 unsafe-inline，改 self+每请求 nonce）
 
 **范围**：`myblog/security.py`（CSP 强制策略改 `'self' 'nonce-…'`、`_csp_nonce()`）、`myblog/app.py`（`before_request` 生成 nonce、`csp_nonce_scripts` 模板过滤器）、`myblog/templates/**`（42 个模板内联脚本/on* 迁出）、`myblog/static/admin-*.js` ×16 + `boot-theme.js`、`vue-frontend/index.html` + `public/boot-theme.js`。无新路由、无权限变更、无表结构变更、无迁移。

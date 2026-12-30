@@ -147,6 +147,9 @@ def _post_summary(p):
         "summary": p.summary or "",
         "cover": p.cover or "",
         "created_at": fmt_bj(p.created_at, "%Y-%m-%d %H:%M"),
+        # v7.9.0 更新标记：updated_at 只在正文/标题真正改动时刷新；update_note 为站主手写的更新说明
+        "updated_at": fmt_bj(p.updated_at, "%Y-%m-%d %H:%M") if p.updated_at else "",
+        "update_note": p.update_note or "",
         "views": p.views,
         "likes": p.likes,
         "is_pinned": bool(p.is_pinned),  # 是否置顶（首页/列表优先展示）

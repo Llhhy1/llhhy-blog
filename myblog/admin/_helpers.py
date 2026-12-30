@@ -453,7 +453,11 @@ def update_post_core(post, form, user):
     post.word_count = wc
     post.reading_minutes = rm
     _sync_tags(post, form.get("tags") or "")
+    # v7.9.0 更新标记：更新说明可选；缺省不覆盖（移动端老客户端不带该字段）
+    if "update_note" in form:
+        post.update_note = (form.get("update_note") or "").strip()[:300]
     if post.content != old_content or old_title != title:
+        post.updated_at = utcnow()   # v7.9.0：只有正文/标题真正改动才刷新「更新于」
         _save_post_history(post, user.username if user else "")
     db.session.commit()
     cleanup_orphan_tags()
@@ -684,6 +688,7 @@ def rollback_post_core(post, hist, user):
     post.title = hist.title or post.title
     post.summary = hist.summary or ""
     post.content = hist.content or ""
+    post.updated_at = utcnow()   # v7.9.0：回滚改写了正文，算一次真实更新
     db.session.commit()
     with contextlib.suppress(Exception):
         fts.sync_post(post)

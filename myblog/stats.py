@@ -8,6 +8,7 @@
 import datetime
 import ipaddress
 import json
+import re
 import threading
 import time
 import urllib.parse
@@ -505,6 +506,171 @@ def _hot_searches(limit=10):
         .group_by(SearchLog.keyword)\
         .order_by(db.desc("c"), db.desc(SearchLog.id)).limit(limit).all()
     return [{"keyword": r[0], "count": r[1]} for r in rows]
+
+
+# ---------- v7.9.0 公开统计脱敏 ----------
+# 公开页面（/stats）与公开接口只展示「省级 / 国家」粒度属地与脱敏后的搜索词，
+# 且不下发订阅数 / 待审评论数 / 爬虫与设备分布等内部运营指标。
+# 原始聚合仍保留在 compute_summary() / compute_dashboard()（后台统计页与移动端
+# 管理接口用）；脱敏统一在公开 API 出口（api/stats.py、api/review.py）调用，
+# 口径集中在下面这一节，避免多处各写一份。
+_CN_PROVINCES = (
+    "北京", "天津", "上海", "重庆", "河北", "山西", "辽宁", "吉林", "黑龙江",
+    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北", "湖南",
+    "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海",
+    "内蒙古", "广西", "西藏", "宁夏", "新疆",
+)
+_SAR_PROVINCES = {
+    "香港": "中国香港", "澳门": "中国澳门", "台湾": "中国台湾",
+    "中国香港": "中国香港", "中国澳门": "中国澳门", "中国台湾": "中国台湾",
+}
+_FOREIGN_ALIAS = {"英格兰": "英国", "苏格兰": "英国", "威尔士": "英国", "北爱尔兰": "英国"}
+_FOREIGN_COUNTRIES = tuple(sorted({
+    "印度尼西亚", "沙特阿拉伯", "阿联酋", "哈萨克斯坦", "乌兹别克斯坦", "吉尔吉斯斯坦",
+    "塔吉克斯坦", "土库曼斯坦", "阿塞拜疆", "亚美尼亚", "格鲁吉亚", "巴基斯坦",
+    "孟加拉国", "斯里兰卡", "马尔代夫", "尼泊尔", "不丹", "缅甸", "柬埔寨", "老挝",
+    "蒙古", "泰国", "越南", "马来西亚", "新加坡", "文莱", "菲律宾", "日本", "韩国",
+    "美国", "加拿大", "墨西哥", "巴西", "阿根廷", "智利", "哥伦比亚", "秘鲁",
+    "委内瑞拉", "厄瓜多尔", "玻利维亚", "巴拉圭", "乌拉圭", "古巴", "英国", "爱尔兰",
+    "法国", "德国", "荷兰", "比利时", "卢森堡", "瑞士", "奥地利", "意大利", "西班牙",
+    "葡萄牙", "希腊", "瑞典", "挪威", "丹麦", "芬兰", "冰岛", "波兰", "捷克",
+    "斯洛伐克", "匈牙利", "罗马尼亚", "保加利亚", "克罗地亚", "塞尔维亚",
+    "斯洛文尼亚", "波黑", "黑山", "北马其顿", "阿尔巴尼亚", "乌克兰", "白俄罗斯",
+    "摩尔多瓦", "立陶宛", "拉脱维亚", "爱沙尼亚", "俄罗斯", "土耳其", "以色列",
+    "伊朗", "伊拉克", "叙利亚", "约旦", "黎巴嫩", "科威特", "卡塔尔", "巴林",
+    "阿曼", "也门", "埃及", "南非", "尼日利亚", "肯尼亚", "埃塞俄比亚", "坦桑尼亚",
+    "乌干达", "加纳", "摩洛哥", "阿尔及利亚", "突尼斯", "利比亚", "苏丹",
+    "澳大利亚", "新西兰", "斐济", "印度",
+}, key=len, reverse=True))
+
+
+def public_region(raw):
+    """公开统计用属地：收敛到「省级 / 国家」粒度（脱敏，不含城市/州/区县）。
+
+    "广东潮州"→"广东"；"北京北京"→"北京"；"美国加利福尼亚"→"美国"；
+    "新加坡Central新加坡"→"新加坡"；港澳台→"中国香港/中国澳门/中国台湾"；
+    无法识别的脏值统一归"其他"（不让原始文本外泄）。
+    """
+    r = (raw or "").strip().replace("·", "").replace("・", "")
+    if not r:
+        return ""
+    if r.startswith("中国"):
+        for k in ("中国香港", "中国澳门", "中国台湾"):
+            if r.startswith(k):
+                return k
+        r = r[2:]  # "中国广东…" → "广东…"
+    for k, v in _SAR_PROVINCES.items():
+        if r.startswith(k):
+            return v
+    for p in _CN_PROVINCES:
+        if r.startswith(p):
+            return p
+    for k, v in _FOREIGN_ALIAS.items():
+        if r.startswith(k):
+            return v
+    for c in _FOREIGN_COUNTRIES:
+        if r.startswith(c):
+            return c
+    return "其他"
+
+
+def public_regions(rows, limit=None):
+    """把 {region, count} 列表按 public_region 合并聚合后再排序取前 N。"""
+    agg = {}
+    for it in rows or []:
+        name = public_region(it.get("region", ""))
+        if not name:
+            continue
+        agg[name] = agg.get(name, 0) + int(it.get("count") or 0)
+    out = [{"region": k, "count": v} for k, v in agg.items()]
+    out.sort(key=lambda x: (-x["count"], x["region"]))
+    return out[:limit] if limit else out
+
+
+# 搜索词里出现这些形态就整条不展示：@提及、URL、7 位以上连续数字（手机号/QQ/证件）、
+# 16 位以上纯字母数字串（token/哈希/邮箱局部）。宁可少展示一条，也不把隐私挂出去。
+_SENSITIVE_KEYWORD_RE = re.compile(r"@|https?://|www\.|\d{7,}|[A-Za-z0-9]{16,}", re.I)
+
+
+def public_keyword(raw, max_len=20):
+    """公开热搜词脱敏：敏感形态丢弃（返回空串），过长截断。"""
+    k = re.sub(r"\s+", " ", (raw or "").strip())
+    if not k or _SENSITIVE_KEYWORD_RE.search(k):
+        return ""
+    if len(k) > max_len:
+        k = k[:max_len] + "…"
+    return k
+
+
+def public_searches(rows, limit=None):
+    """公开热搜榜：逐条脱敏、按脱敏后词合并计数、重新排序。"""
+    out, seen = [], {}
+    for it in rows or []:
+        kw = public_keyword(it.get("keyword", ""))
+        if not kw:
+            continue
+        cnt = int(it.get("count") or 0)
+        if kw in seen:
+            seen[kw]["count"] += cnt
+            continue
+        item = {"keyword": kw, "count": cnt}
+        seen[kw] = item
+        out.append(item)
+    out.sort(key=lambda x: (-x["count"], x["keyword"]))
+    return out[:limit] if limit else out
+
+
+def public_referrer_origin(ref):
+    """来源只保留 origin（协议 + 域名），路径 / query / userinfo 一律不返回。"""
+    try:
+        u = urllib.parse.urlsplit((ref or "").strip())
+    except Exception:  # noqa: BLE001, S110  (脏值按无来源处理)
+        return ""
+    if u.scheme.lower() in ("http", "https") and u.netloc:
+        return "%s://%s" % (u.scheme.lower(), u.netloc.lower())
+    return ""
+
+
+_PUBLIC_SUMMARY_KEYS = (
+    "total_visits", "today_visits", "today_date", "regions_today", "regions_all",
+    "hot_posts", "hot_searches", "avg_read_seconds", "hourly", "trend", "online",
+    "updated_at",
+)
+_PRIVATE_DASH_METRICS = ("subs_total", "comments_unread", "new_subs_today", "new_subs_week")
+_PRIVATE_DASH_DELTAS = ("subs_dod", "subs_wow")
+
+
+def desensitize_summary(data):
+    """公开 /api/stats/summary 出口：只留公开白名单字段 + 属地省级 + 热搜词脱敏。"""
+    d = data or {}
+    out = {k: d[k] for k in _PUBLIC_SUMMARY_KEYS if k in d}
+    if "regions_today" in out:
+        out["regions_today"] = public_regions(out.get("regions_today") or [])
+    if "regions_all" in out:
+        out["regions_all"] = public_regions(out.get("regions_all") or [])
+    out["hot_searches"] = public_searches(d.get("hot_searches") or [])
+    return out
+
+
+def desensitize_dashboard(data):
+    """公开 /api/stats/dashboard 出口：去掉订阅/待审评论等内部指标 + 属地省级 + 热搜词脱敏。"""
+    d = dict(data or {})
+    metrics = dict(d.get("metrics") or {})
+    for k in _PRIVATE_DASH_METRICS:
+        metrics.pop(k, None)
+    d["metrics"] = metrics
+    deltas = dict(d.get("deltas") or {})
+    for k in _PRIVATE_DASH_DELTAS:
+        deltas.pop(k, None)
+    d["deltas"] = deltas
+    if "active_regions" in d:
+        d["active_regions"] = public_regions(d.get("active_regions") or [], 5)
+    for k in ("regions_today", "regions_all"):
+        if k in d:
+            d[k] = public_regions(d.get(k) or [])
+    if "hot_searches" in d:
+        d["hot_searches"] = public_searches(d.get("hot_searches") or [])
+    return d
 
 
 def _bot_breakdown(limit=20):

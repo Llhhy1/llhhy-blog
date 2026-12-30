@@ -33,7 +33,6 @@ LIST_VIEWS = (
     "SearchView.vue",
     "SeriesView.vue",
     "SeriesDetailView.vue",
-    "AnnualView.vue",
     "StatsView.vue",
 )
 
@@ -157,9 +156,10 @@ def test_新页面的眉标都有回退值():
     """主题包未激活 / 旧包无该键时，模板必须有 || 'XXX' 兜底，
     不能显示 undefined。"""
     bad = []
+    # v7.9.0：AnnualView.vue 已并入 StatsView.vue（年度回顾区块），不再单独校验
     for name in ("TagView.vue", "HotTagsView.vue", "SearchView.vue",
                  "SeriesView.vue", "SeriesDetailView.vue",
-                 "AnnualView.vue", "StatsView.vue"):
+                 "StatsView.vue"):
         text = _read(VIEWS / name)
         m = re.search(r"chapterLabels\(\)\.(\w+)\s*\|\|", text)
         if not m:

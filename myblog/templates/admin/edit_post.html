@@ -64,6 +64,13 @@
     <label for="seo_keywords">SEO 关键词（可选，逗号分隔；留空则自动用标签）</label>
     <input id="seo_keywords" type="text" name="seo_keywords" value="{{ post.seo_keywords if post and post.seo_keywords else '' }}" placeholder="如：Flask, 博客, 教程">
 
+    {# v7.9.0 文章更新标记：正文/标题改动时刷新「更新于」，更新说明可选 #}
+    <label for="update_note">更新说明（可选，文章页「更新于」旁展示）</label>
+    <input id="update_note" type="text" name="update_note" maxlength="300"
+           value="{{ post.update_note if post and post.update_note else '' }}"
+           placeholder="如：补充第 3 节数据；修正错别字">
+    <p class="hint">正文或标题有改动时保存，文章页标题下会显示「更新于 YYYY-MM-DD」；填了更新说明会一并显示（≤300 字）。只改摘要/标签/封面/SEO 不刷新更新日期。</p>
+
     <!-- v3.21.0 内容多语言（M1 翻译配对）：lang 选择 + translation_group 配对标识 -->
     <div class="meta-grid">
       <div class="meta-cell">

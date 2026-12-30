@@ -2621,4 +2621,82 @@ textarea:focus {
   border: 1px solid var(--edge-strong);
   box-shadow: var(--shadow-pop);
 }
+/* v7.7.1 补充：真浏览器回归发现的后台容器漏网（原 v7.7.0 段只写了 .card/.stat-card/.panel 等） */
+.section-box,
+.hero-card,
+.notify-card,
+.filter-form,
+.admin-table,
+.section-box .panel {
+  border-color: var(--edge-card);
+  box-shadow: var(--shadow-card);
+}
+.section-box .panel { box-shadow: none; }
+.hint-block {
+  border-color: var(--edge-hairline);
+  border-left: 3px solid var(--accent);
+}
+/* 主题中心页面内联 <style> 写了 .tc-* 描边，页面样式在 admin.css 之后加载：
+   用 .admin-main 祖先前缀抬特异性，确保去框线生效（不依赖加载顺序）。 */
+.admin-main .tc-adv,
+.admin-main .tc-ws,
+.admin-main .tc-market,
+.admin-main .tc-custom,
+.admin-main .tc-wall {
+  border-color: var(--edge-card);
+  box-shadow: var(--shadow-card);
+}
+.admin-main .tc-group { border-color: var(--edge-hairline); }
+.admin-main .tc-field select,
+.admin-main .tc-f input[type="text"],
+.admin-main .tc-f input[type="number"],
+.admin-main .tc-f select,
+.admin-main .tc-ws-preview-head input {
+  border-color: var(--edge-field);
+  background: var(--surface-2);
+}
+.admin-main .tc-field select:focus,
+.admin-main .tc-f input[type="text"]:focus,
+.admin-main .tc-f input[type="number"]:focus,
+.admin-main .tc-f select:focus,
+.admin-main .tc-ws-preview-head input:focus {
+  border-color: var(--edge-field-on);
+  background: var(--surface);
+}
+/* v7.7.2：v5.0+ 观感层在 admin.css 更后段又用 --ui-hairline 给表/卡描了边，
+   且选择器带 .admin-main 前缀/页面内联样式晚加载 → 这里用同等或更高特异性统一收口。 */
+.admin-main table,
+.stats-table { border-color: var(--edge-card); }
+.admin-main .stat-card,
+.admin-main .media-card,
+.admin-main .auth-box,
+.admin-main .settings-section,
+.admin-main .bk-ov-card,
+.admin-main .tc-import,
+.admin-main .tc-adv,
+.admin-main .tc-ws,
+.admin-main .tc-market,
+.admin-main .tc-custom,
+.admin-main .tc-wall {
+  border-color: var(--edge-card);
+  box-shadow: var(--shadow-card);
+}
+.admin-main details.panel,
+.admin-main fieldset { border-color: var(--edge-card); }
+.admin-main .bulk-bar {
+  border-top-color: var(--edge-hairline);
+  border-bottom-color: var(--edge-hairline);
+}
+.admin-main input[type=text], .admin-main input[type=password], .admin-main input[type=email],
+.admin-main input[type=number], .admin-main input[type=search], .admin-main input[type=url],
+.admin-main input[type=date], .admin-main select, .admin-main textarea {
+  border-color: var(--edge-field);
+  background: var(--surface-2);
+}
+.admin-main input[type=text]:focus, .admin-main input[type=password]:focus, .admin-main input[type=email]:focus,
+.admin-main input[type=number]:focus, .admin-main input[type=search]:focus, .admin-main input[type=url]:focus,
+.admin-main input[type=date]:focus, .admin-main select:focus, .admin-main textarea:focus {
+  border-color: var(--edge-field-on);
+  background: var(--surface);
+}
 /* ==== v7.7.0 ADMIN DE-FRAME END =========================================== */

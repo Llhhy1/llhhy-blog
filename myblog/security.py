@@ -12,7 +12,7 @@ import os
 import random
 import string
 
-from flask import session, current_app, request
+from flask import session, current_app, has_app_context, request
 
 _CAPTCHA_SESSION_KEY = "captcha_answer"
 _CAPTCHA_PASS_KEY = "captcha_passed"   # noqa: S105 —— 这是 session 键名，不是密码
@@ -70,10 +70,24 @@ def security_headers(resp):
     # v6.0.0：去掉 unsafe-eval —— 前端 Vue 3.5 走 runtime-only 构建、源码与产物
     # 均无 eval/new Function（由 test_csp_no_eval_v600.py 守卫），去掉后功能零回退，
     # 但能拦截 eval 类注入。inline 保留是有意取舍，勿顺手删除。
-    resp.headers.setdefault(
-        "Content-Security-Policy",
+    resp.headers.setdefault("Content-Security-Policy", _csp_policy(script_src="'self' 'unsafe-inline'"))
+    # v7.7.2（S-2 前置）：观察期模式。仅当配置 CSP_REPORT_ONLY=true 时追加
+    # Report-Only 头（只报告、不拦截）：script-src 收紧为 'self'（去 unsafe-inline），
+    # 其余指令与强制策略一致；用于盘点去掉内联豁免后的违例清单，不改变线上行为。
+    if has_app_context() and current_app.config.get("CSP_REPORT_ONLY"):
+        ro = _csp_policy(script_src="'self'")
+        uri = (current_app.config.get("CSP_REPORT_URI") or "").strip()
+        if uri:
+            ro += "; report-uri " + uri
+        resp.headers.setdefault("Content-Security-Policy-Report-Only", ro)
+    return resp
+
+
+def _csp_policy(script_src):
+    """拼 CSP 策略字符串；强制与观察期只差 script-src 是否含 unsafe-inline。"""
+    return (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline'; "
+        "script-src " + script_src + "; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob: https:; "
         "connect-src 'self' https:; "
@@ -81,9 +95,8 @@ def security_headers(resp):
         "font-src 'self' data:; "
         "frame-ancestors 'self'; "
         "base-uri 'self'; "
-        "form-action 'self'",
+        "form-action 'self'"
     )
-    return resp
 
 
 # ---------- 图形验证码 ----------

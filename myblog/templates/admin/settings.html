@@ -273,7 +273,7 @@
             function update() {
               var m = mode.value;
               var xhr = new XMLHttpRequest();
-              xhr.open('GET', '/api/slug-preview?title=' + encodeURIComponent('我的第一篇技术笔记') + '&mode=' + encodeURIComponent(m) + '&tpl=' + encodeURIComponent(tpl.value), true);
+              xhr.open('GET', '/admin/api/slug-preview?title=' + encodeURIComponent('我的第一篇技术笔记') + '&mode=' + encodeURIComponent(m) + '&tpl=' + encodeURIComponent(tpl.value), true);
               xhr.onreadystatechange = function () {
                 if (xhr.readyState === 4 && xhr.status === 200) {
                   try { var d = JSON.parse(xhr.responseText); prev.textContent = d.slug || '(空)'; }

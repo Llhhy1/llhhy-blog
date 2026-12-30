@@ -10,6 +10,19 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.7.2（2026-12-30 · 后台真浏览器回归补漏 + CSP 观察期开关）
+
+来源：v7.7.1 上线后按计划做后台真浏览器回归（26 个后台页 × 1440/390 × 亮/暗），实测发现 v7.7.0 的去框线段没覆盖干净：
+v5.0+ 观感层在 `admin.css` 更后段又用 `--ui-hairline` 给表格/卡片描边，且 `.admin-main table` 等选择器特异性高于裸类，导致 `.section-box/.hero-card/.notify-card/.filter-form/.admin-table/.media-card/.auth-box/.settings-section/.bk-ov-card/.tc-*` 仍是 1px 描边；手机端 `.admin-table tr` 卡片描边写在 `base.html` 内联样式里（晚于 admin.css）同样没去掉。
+
+- `myblog/static/admin.css` 末尾追加 v7.7.1 补充段（`.section-box/.hero-card/.notify-card/.filter-form/.admin-table/.hint-block` + `.admin-main .tc-*`）与 v7.7.2 收口段（`.admin-main table/.stats-table/.stat-card/.media-card/.auth-box/.settings-section/.bk-ov-card/.tc-import/details.panel/fieldset/.bulk-bar` + `.admin-main input[type=...]` 填充式输入 / 聚焦描边）
+- `myblog/templates/admin/base.html`：手机端 `.admin-table tr` 行卡片改 `--edge-card` 透明边 + `--shadow-card` 阴影，单元分隔线改 `--edge-hairline`
+- 修 `myblog/templates/admin/settings.html`：slug 实时预览请求 `/api/slug-preview`（无此路由，404）改为 `/admin/api/slug-preview`
+- **S-2 前置（CSP 观察期）**：`Config.CSP_REPORT_ONLY`（env `CSP_REPORT_ONLY=true`）+ 可选 `CSP_REPORT_URI`；开启后额外下发 `Content-Security-Policy-Report-Only`（`script-src 'self'`，无 `unsafe-inline`），强制策略不变，不改变线上行为
+- 观察期实测盘点（本地 26 个后台页）：内联 `<script>` 违例 166 次（21 个模板 / 27 段，另有前台 `index.html` 1 段防闪烁脚本）、内联 `on*` 事件处理器 42 次（静态 grep 46 处）→ 去掉 `unsafe-inline` 前需先把这些迁到外部 JS 或事件监听
+- 新增 `tests/test_v772_admin_polish.py`（7 条）
+- 无接口 / 无迁移 / 无新依赖；**仅后端静态资源与模板改动，无需重建前端**
+
 ## v7.7.1（2026-12-30 · 梦屿主题下卡片去框线生效）
 
 - 线上当前启用的「梦屿」布局以 `:root[data-layout="dream"] .post-card` 等高特异性规则描边，v7.7.0 的裸类去框线段压不过它 → 补一组同前缀回写：`.post-card/.post-detail/.widget/.comments/.related-box/.dream-card` 的 `border-color` 统一走 `--edge-card`（透明），保留梦屿自带的柔和阴影

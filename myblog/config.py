@@ -12,7 +12,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 # 应用版本号：与 GitHub Release 标签保持一致（vX.Y.Z）。
 # 后台侧边栏左下角会显示该版本，用于确认服务器安装的代码是否为最新。
-APP_VERSION = "7.7.1"
+APP_VERSION = "7.7.2"
 
 
 class Config:
@@ -104,6 +104,14 @@ class Config:
     SESSION_COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() != "false"
     SESSION_COOKIE_HTTPONLY = True          # JS 不可读取会话 cookie
     SESSION_COOKIE_SAMESITE = "Lax"         # 限制跨站请求携带 cookie，缓解 CSRF
+
+    # ===== CSP 观察期（v7.7.2 · S-2 前置）=====
+    # 设为 true 时额外下发 Content-Security-Policy-Report-Only（仅报告不拦截）：
+    # 强制策略不变，观察策略把 script-src 收紧为 'self'（去掉 unsafe-inline），
+    # 用来盘点「去掉内联脚本豁免后会拦掉哪些内联脚本 / 内联事件处理器」。
+    # CSP_REPORT_URI 可选：填了会在观察策略末尾追加 report-uri（浏览器把违例 POST 过去）。
+    CSP_REPORT_ONLY = os.environ.get("CSP_REPORT_ONLY", "false").lower() == "true"
+    CSP_REPORT_URI = os.environ.get("CSP_REPORT_URI", "")
 
     # 是否开放公开注册（普通用户可自助注册）。设为 false 则关闭注册入口。
     BLOG_OPEN_REGISTER = os.environ.get("BLOG_OPEN_REGISTER", "true").lower() != "false"

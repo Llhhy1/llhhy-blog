@@ -1005,6 +1005,23 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R197 · v7.7.2（后台回归补漏 + CSP 观察期开关）安全审查
+
+**范围**：`myblog/config.py`（新增 `CSP_REPORT_ONLY` / `CSP_REPORT_URI`）、`myblog/security.py`
+（`security_headers` 拆出 `_csp_policy()`，可选追加 `Content-Security-Policy-Report-Only`）、
+`myblog/static/admin.css` + `templates/admin/base.html`（去框线覆盖收口，纯样式）、
+`templates/admin/settings.html`（slug 预览请求 URL 修正为 `/admin/api/slug-preview`）。无新路由、
+无权限变更、无表结构变更、无迁移。
+
+| 项 | 结论 |
+|---|---|
+| 强制 CSP 是否变化 | 否。`_csp_policy(script_src="'self' 'unsafe-inline'")` 与原硬编码字符串逐指令一致（`test_csp_no_eval_v600.py` 5 条仍绿） |
+| Report-Only 默认状态 | 关闭。`CSP_REPORT_ONLY` 默认 false；仅环境变量显式 `=true` 才追加观察头，线上默认响应头与 v7.7.1 完全相同 |
+| 观察头内容 | `script-src 'self'`（去 `unsafe-inline`），其余指令同强制策略；不含 `unsafe-eval`；`report-uri` 仅在显式配置 `CSP_REPORT_URI` 时追加，值来自运维环境变量非用户输入 |
+| 观察期风险 | Report-Only 不拦截任何资源、不改变页面行为；仅浏览器控制台产生违例报告。对访客零影响，对站主只是控制台噪声（默认不开） |
+| 模板改动 | 仅 CSS 选择器/内联样式 token 替换与一处 GET 请求路径前缀补全（同源，无新外部请求） |
+| 文档 | `CHANGELOG.md` / `deploy_guide.md` / `API.md` 头 / `ROADMAP.md` / 两份 README 同步 |
+
 ## R196 · v7.7.0（去框线 + 响应式修正 + 安全加固）
 
 | 项 | 处置 |

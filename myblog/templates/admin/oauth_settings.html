@@ -55,7 +55,7 @@
       {% if r.callback %}
         <code id="cb-{{ r.name }}" style="user-select:all;">{{ r.callback }}</code>
         <button type="button" class="btn small" style="margin-left:6px;"
-                onclick="(function(b){var t=document.getElementById('cb-{{ r.name }}');navigator.clipboard.writeText(t.textContent.trim()).then(function(){b.textContent='已复制';setTimeout(function(){b.textContent='复制'},1500);});})(this)">复制</button>
+                data-copy-target="cb-{{ r.name }}">复制</button>
       {% else %}
         <b style="color:#d93025;">无法生成 —— 请先配置站点对外地址</b>
       {% endif %}
@@ -92,7 +92,7 @@
       <input type="hidden" name="action" value="clear">
       <input type="hidden" name="provider" value="{{ r.name }}">
       <button type="submit" class="btn small"
-              onclick="return confirm('确定清除 {{ r.label }} 的凭据？清除后前台登录按钮会消失，已绑定的账号不受影响。')">
+              data-confirm="确定清除 {{ r.label }} 的凭据？清除后前台登录按钮会消失，已绑定的账号不受影响。">
         清除 {{ r.label }} 凭据
       </button>
       <span class="stats-tip" style="margin-left:8px;">已绑定的账号不会被解除，可到

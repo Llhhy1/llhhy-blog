@@ -178,7 +178,7 @@
       <div class="card-head">
         <h3>🔍 常搜词汇</h3>
         <form method="post" action="{{ url_for('admin.reset_hot_searches') }}" class="inline-form reset-form"
-              onsubmit="return confirm('确定重置常搜词汇榜？将清空全部历史搜索记录，此操作不可恢复。');">
+              data-confirm="确定重置常搜词汇榜？将清空全部历史搜索记录，此操作不可恢复。">
           {{ csrf_input() }}
           <button type="submit" class="stats-reset-btn">重置</button>
         </form>

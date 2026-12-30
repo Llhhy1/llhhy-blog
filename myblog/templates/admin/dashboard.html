@@ -132,13 +132,13 @@
                       </form>
                     {% endif %}
                     {% if p.is_pinned %}
-                      <form method="post" action="{{ url_for('admin.unpin', post_id=p.id) }}" class="inline-form" onsubmit="return confirm('确定取消置顶？');">
+                      <form method="post" action="{{ url_for('admin.unpin', post_id=p.id) }}" class="inline-form" data-confirm="确定取消置顶？">
                             {{ csrf_input() }}
                         <button type="submit" class="link-btn">取消置顶</button>
                       </form>
                     {% endif %}
                   {% endif %}
-                  <form method="post" action="{{ url_for('admin.delete_post', post_id=p.id) }}" class="inline-form" onsubmit="return confirm('确定删除？');">
+                  <form method="post" action="{{ url_for('admin.delete_post', post_id=p.id) }}" class="inline-form" data-confirm="确定删除？">
                         {{ csrf_input() }}
                     <button type="submit" class="link-danger">删除</button>
                   </form>

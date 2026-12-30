@@ -90,41 +90,8 @@
   <p>⏳ <b>备份正在后台进行…</b>（任务 <code>{{ task_id }}</code>）</p>
   <p class="auth-tip" id="bk-task-msg">已开始，本页会自动更新状态，完成后自动刷新列表。</p>
 </div>
-<script>
-(function () {
-  var tid = {{ task_id|tojson }};
-  var msg = document.getElementById('bk-task-msg');
-  if (!tid || !msg) { return; }
-  var url = {{ url_for('admin.task_status', task_id='__TID__')|tojson }}.replace('__TID__', encodeURIComponent(tid));
-  var rounds = 0;
-  var timer = setInterval(function () {
-    rounds += 1;
-    if (rounds > 200) {                       // 200 × 3s ≈ 10 分钟上限
-      clearInterval(timer);
-      msg.textContent = '⚠️ 轮询超时（任务可能仍在进行），请刷新页面确认结果。';
-      return;
-    }
-    fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (d.state === 'done') {
-          clearInterval(timer);
-          msg.textContent = '✅ 备份完成，正在刷新列表…';
-          setTimeout(function () { location.reload(); }, 800);
-        } else if (d.state === 'error') {
-          clearInterval(timer);
-          msg.textContent = '❌ 备份失败：' + (d.error || d.message || '未知错误');
-        } else if (d.state === 'unknown') {
-          clearInterval(timer);
-          msg.textContent = '⚠️ 任务状态已过期或不存在，请刷新列表确认。';
-        } else {
-          msg.textContent = '进行中…（' + (d.message || '') + '）';
-        }
-      })
-      .catch(function () { /* 网络抖动：忽略，下一轮继续 */ });
-  }, 3000);
-})();
-</script>
+<script type="application/json" id="page-data">{{ {"task_id": task_id, "url": url_for("admin.task_status", task_id="__TID__")} | tojson }}</script>
+  <script src="{{ url_for('static', filename='admin-backup.js') }}?v={{ admin_css_v }}"></script>
 {% endif %}
 
 <h3 style="margin:22px 0 10px;">本地备份列表（保留 {{ retention }} 天）</h3>
@@ -151,7 +118,7 @@
             <button type="submit" class="btn ghost">下载</button>
           </form>
           <form method="post" action="{{ url_for('admin.backup') }}" style="display:inline;"
-                onsubmit="return confirm('确认从【{{ b.file|tojson }}】恢复？将用备份覆盖当前数据库与上传文件，不可撤销（恢复前会自动打快照）。恢复后请到宝塔停止再启动站点。');">
+                data-confirm="确认从【{{ b.file }}】恢复？将用备份覆盖当前数据库与上传文件，不可撤销（恢复前会自动打快照）。恢复后请到宝塔停止再启动站点。">
             {{ csrf_input() }}
             <input type="hidden" name="action" value="restore">
             <input type="hidden" name="file" value="{{ b.file }}">

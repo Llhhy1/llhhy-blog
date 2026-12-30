@@ -29,7 +29,7 @@
                   {{ csrf_input() }}
               <button type="submit" class="link-mark">通过</button>
             </form>
-            <form method="post" action="{{ url_for('admin.reject_link_application', aid=a.id) }}" class="inline-form" onsubmit="return confirm('确定拒绝该申请？');">
+            <form method="post" action="{{ url_for('admin.reject_link_application', aid=a.id) }}" class="inline-form" data-confirm="确定拒绝该申请？">
                   {{ csrf_input() }}
               <button type="submit" class="link-danger">拒绝</button>
             </form>

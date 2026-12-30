@@ -192,3 +192,4 @@
 
 - v7.7.0：去框线（语义边缘/阴影令牌 + 裸 hex 边框清零）、梦屿三栏 minmax 化、svh 视口单位、后台 data-label 自动补齐、上传路由升 @admin_required、友链出站校验、限流体检与告警、权限策略响应头、OG 字体移出静态目录。
 - v7.7.2：后台去框线补漏（admin.css 正文末段收口 + base.html 移动端行卡片去描边）、站点设置 slug 预览路由修正、CSP Report-Only 观察期开关（默认关）与内联脚本/事件处理器盘点。
+- v7.8.0：严格 CSP 落地（S-2）——42 个模板内联脚本/on* 全量迁出到 static 外部脚本与 data-* 委托；`script-src` 去 `unsafe-inline` 改 `self+nonce`；footer_html 内联脚本自动补 nonce；前台 index.html 防闪烁改外链。

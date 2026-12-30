@@ -94,7 +94,7 @@
             <input type="hidden" name="action" value="reset">
             <input type="hidden" name="key" value="{{ r.key }}">
             <button type="submit" class="btn small"
-                    onclick="return confirm('恢复「{{ r.label }}」的默认？')">恢复默认</button>
+                    data-confirm="恢复「{{ r.label }}」的默认？">恢复默认</button>
           </form>
           {% else %}
             <span class="stats-tip">—</span>

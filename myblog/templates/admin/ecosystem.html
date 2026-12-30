@@ -23,7 +23,7 @@
 
   <div class="eco-admin-toolbar">
     <form method="POST" action="{{ url_for('admin.ecosystem_prune') }}" class="eco-inline-form"
-          onsubmit="return confirm('确认立即清理超过 {{ online_hours }} 小时无心跳的离线站点？此操作会删除记录。');">
+          data-confirm="确认立即清理超过 {{ online_hours }} 小时无心跳的离线站点？此操作会删除记录。">
       {{ csrf_input() }}
       <button type="submit" class="btn danger">立即清理离线站点（超过 {{ online_hours }} 小时）</button>
     </form>
@@ -81,7 +81,7 @@
               <button type="submit" class="btn btn-mini">{{ '恢复展示' if r.hidden else '隐藏' }}</button>
             </form>
             <form method="POST" action="{{ url_for('admin.ecosystem_site_delete', site_id=r.id) }}" class="eco-inline-form"
-                  onsubmit="return confirm('确认删除该站点记录？删除后不可恢复（对方下次心跳会自动重新登记）。');">
+                  data-confirm="确认删除该站点记录？删除后不可恢复（对方下次心跳会自动重新登记）。">
               {{ csrf_input() }}
               <button type="submit" class="btn btn-mini danger">删除</button>
             </form>

@@ -35,16 +35,5 @@
 
   <p><a class="btn small ghost" href="{{ url_for('admin.mcp_services') }}">← 返回 MCP 服务管理</a></p>
 
-  <script>
-    function _copyText(txt, btn) {
-      function done() { var t = btn.textContent; btn.textContent = '✅ 已复制'; setTimeout(function(){ btn.textContent = t; }, 1500); }
-      window.__copyText(txt).then(function (ok) { if (ok) done(); });
-    }
-    document.getElementById('copy-all').addEventListener('click', function(){
-      _copyText(document.getElementById('instr-text').textContent, this);
-    });
-    document.getElementById('copy-json').addEventListener('click', function(){
-      _copyText(document.getElementById('instr-json').textContent, this);
-    });
-  </script>
+  <script src="{{ url_for('static', filename='admin-mcp-instruction.js') }}?v={{ admin_css_v }}"></script>
 {% endblock %}

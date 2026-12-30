@@ -26,6 +26,7 @@
 接回去。断言扫的是代码目录，不含历史文档（文档要留下「曾经做过又下架」的记录）。
 """
 import contextlib
+import re
 import os
 import secrets
 
@@ -131,7 +132,16 @@ def test_ssr_footer_outputs_footer_html_raw(super_client, app):
     _post_settings(super_client, footer_html=SAMPLE)
     html = app.test_client().get("/login").get_data(as_text=True)
     assert "<footer" in html, "拿到的不是模板页（断言会假绿）"
-    assert SAMPLE in html, "SSR 页脚把页脚代码转义了 —— 统计代码会变成一屏可见的文本"
+    # v7.8.0：严格 CSP 下 footer_html 里的内联 <script> 由模板过滤器补 nonce（其余内容原样输出）
+    assert 'console.log("footer-ok")' in html, "SSR 页脚把页脚代码转义了 —— 统计代码会变成一屏可见的文本"
+    assert "<p>本站由我维护" in html, "页脚 HTML 标签被转义了"
+    assert not re.search(r"&lt;script&gt;", html), "script 标签被转义成文本"
+    m = re.search(r'<script nonce="([^"]+)">console\.log\("footer-ok"\)</script>', html)
+    assert m, "footer_html 的内联 <script> 没拿到 nonce（严格 CSP 下会被拦截）"
+    # 同一次响应里 CSP 头必须含同一个 nonce
+    resp = app.test_client().get("/login")
+    csp = resp.headers.get("Content-Security-Policy", "")
+    assert "nonce-" in csp and "unsafe-inline" not in csp.split("style-src")[0]
 
 
 def test_cleared_footer_html_renders_nothing(super_client, app):

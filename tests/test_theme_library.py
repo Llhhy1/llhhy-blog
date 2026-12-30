@@ -305,6 +305,8 @@ def test_后台工坊不提供任意CSS输入框():
     p = os.path.join(_ROOT, "myblog", "templates", "admin", "theme_center.html")
     with open(p, encoding="utf-8") as f:
         s = f.read()
+    with open(os.path.join(_ROOT, "myblog", "static", "admin-theme-center.js"), encoding="utf-8") as f:
+        s += f.read()  # v7.8.0：页面脚本已迁到 static/admin-theme-center.js，模板+JS 合并检查
     assert "data-path=\"css\"" not in s
     assert "data-path=\"tokens.dark" not in s
     assert "tc_preview=1" in s

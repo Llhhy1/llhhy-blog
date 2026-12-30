@@ -5,8 +5,10 @@
 import os
 import datetime
 import logging
+import re
+import secrets
 
-from flask import (Flask, render_template, request, session, jsonify,
+from flask import (Flask, g, render_template, request, session, jsonify,
                    redirect, url_for)
 
 from models import (db, Post, Category, Tag, Comment, FriendLink, Setting, User,
@@ -371,6 +373,13 @@ def _register_request_hooks(app):
 
     ⚠️ Flask 的 `before_request` **按注册顺序执行**，因此本函数内部必须保持原
     文本顺序：同源校验 → 预检放行 → 会话版本 → 闲置超时 → 2FA 闸门。"""
+    # v7.8.0（S-2）：每请求生成 CSP nonce —— 严格 CSP 下只有带 nonce 的内联脚本可执行
+    # （目前只剩超管「自定义页脚代码」footer_html 里的 <script>；模板过滤器 csp_nonce_scripts 读它）
+    @app.before_request
+    def gen_csp_nonce():
+        from flask import g as _g
+        _g.csp_nonce = secrets.token_urlsafe(16)
+
     # 前后端分离：仅在显式配置了 CORS_ORIGIN 时才允许跨域，且精确匹配来源（默认同源，不开通配）
     @app.after_request
     def add_cors_headers(resp):
@@ -630,6 +639,27 @@ def _register_template_context(app):
         """
         from utils import css_context_escape
         return css_context_escape(css)
+
+    @app.template_filter("csp_nonce_scripts")
+    def csp_nonce_scripts(html):
+        """给 footer_html 里无 src 的内联 <script> 补上本请求 nonce（严格 CSP 下仍可执行）。
+
+        只改无 src 且尚未带 nonce 的 <script> 开标签；有 src 的外链脚本由 'self' 放行，不动。
+        空值/None 原样返回。转义不经手（调用处仍是 |safe，信任边界=超管）。
+        """
+        if not html:
+            return html
+        nonce = getattr(g, "csp_nonce", "") or ""
+        if not nonce:
+            return html
+
+        def _add(m):
+            attrs = m.group(1) or ""
+            if re.search(r"\bnonce\s*=", attrs, re.I):
+                return m.group(0)
+            return '<script nonce="%s"%s>' % (nonce, attrs)
+
+        return re.sub(r"<script(?![^>]*\bsrc=)(\b[^>]*)>", _add, html, flags=re.I)
 
     @app.context_processor
     def inject_globals():

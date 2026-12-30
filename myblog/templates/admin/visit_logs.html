@@ -86,7 +86,7 @@
               {{ csrf_input() }}
               <input type="hidden" name="ip" value="{{ r.ip }}">
               <input type="hidden" name="next" value="{{ request.full_path }}">
-              <button type="submit" class="btn-sm" onclick="return confirm('确认拉黑 {{ r.ip }}？该 IP 将无法访问前台页面。')">拉黑</button>
+              <button type="submit" class="btn-sm" data-confirm="确认拉黑 {{ r.ip }}？该 IP 将无法访问前台页面。">拉黑</button>
             </form>
             {% elif r.ip in blocked %}
             <form method="POST" action="{{ url_for('admin.visit_logs_unblock') }}" style="display:inline;">

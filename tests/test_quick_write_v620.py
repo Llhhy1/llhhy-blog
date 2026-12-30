@@ -371,6 +371,7 @@ def test_ok_banner_and_continue_writing(app, client):
 def test_template_has_paste_drop_and_local_draft():
     """模板含粘贴/拖拽上传监听与本地草稿 key（新建页不丢稿）。"""
     tpl = (SRC / "templates" / "admin" / "write.html").read_text(encoding="utf-8")
+    tpl += (SRC / "static" / "admin-write.js").read_text(encoding="utf-8")
     assert "paste" in tpl, "缺少粘贴图片监听"
     assert "drop" in tpl, "缺少拖拽图片监听"
     assert "draft:llhhy:quick" in tpl, "缺少本地草稿 key"

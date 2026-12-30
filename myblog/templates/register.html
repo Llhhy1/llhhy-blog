@@ -10,7 +10,7 @@
       <label for="captcha">验证码</label>
       <img src="{{ url_for('api.captcha_image', from='register') }}" alt="验证码"
            title="点击刷新" style="cursor:pointer;vertical-align:middle"
-           onclick="this.src='{{ url_for('api.captcha_image', from='register') }}&t='+Date.now()">
+           data-captcha-refresh="{{ url_for('api.captcha_image', from='register') }}">
       <input id="captcha" type="text" name="captcha" placeholder="请输入上方验证码" autocomplete="off" required>
       {% endif %}
       <label for="username">用户名</label>

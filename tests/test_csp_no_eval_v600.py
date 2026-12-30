@@ -29,12 +29,18 @@ def test_script_src_has_no_unsafe_eval():
     assert "'unsafe-eval'" not in csp, f"CSP 仍放行 eval：{csp}"
 
 
-def test_script_src_keeps_unsafe_inline_for_footer_html():
-    """保留 unsafe-inline：footer_html 自定义脚本 + SSR 模板内联脚本依赖。"""
+def test_script_src_strict_with_nonce_not_unsafe_inline():
+    """v7.8.0（S-2）：script-src 去 unsafe-inline，改为 'self' + 每请求 nonce。
+
+    内联脚本/内联 on* 处理器已全部迁出；只有超管 footer_html 里的 <script>
+    通过 nonce 放行（见 test_footer_html_v545 与 test_csp_strict_v780）。
+    """
     csp = _csp()
-    assert "script-src 'self' 'unsafe-inline'" in csp, (
-        f"CSP 丢了 inline，footer_html 会失效：{csp}"
-    )
+    script = [d.strip() for d in csp.split(";") if d.strip().startswith("script-src")][0]
+    assert script.startswith("script-src 'self' 'nonce-"), f"script-src 必须 self+nonce：{script}"
+    assert "unsafe-inline" not in script, f"script-src 不得再有 unsafe-inline：{script}"
+    # style-src 仍保留 unsafe-inline（内联 style 属性与 Vue 动态样式依赖）
+    assert "style-src 'self' 'unsafe-inline'" in csp
 
 
 def test_other_directives_unchanged():

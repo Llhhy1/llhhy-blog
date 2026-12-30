@@ -18,17 +18,7 @@
     {{ theme_nav_css }}
   </style>
   {% if custom_css %}<style id="site-custom-css">{{ custom_css | safe }}</style>{% endif %}
-  <script>
-    /* 防闪烁：在 CSS 生效前就定好主题，避免亮色闪一下变暗 */
-    (function () {
-      try {
-        var t = localStorage.getItem('theme');
-        var dark = t === 'dark' ||
-          (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-      } catch (e) {}
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='boot-theme.js') }}"></script>
   {% block meta_extra %}{% endblock %}
 </head>
 <body>
@@ -152,7 +142,7 @@
       {# v5.4.5 自定义页脚代码：站主（仅超管）原样填写的 HTML，这里**故意不转义** ——
          它的用途就是统计代码/自定义链接。写入侧只有 super_required 一道门，
          与此前「自定义 CSS」同一信任级别。 #}
-      {{ settings.footer_html | safe }}
+      {{ settings.footer_html | csp_nonce_scripts | safe }}
     </div>
   </footer>
 

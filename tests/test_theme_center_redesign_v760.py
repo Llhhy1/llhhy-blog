@@ -106,13 +106,15 @@ def test_模板三段式结构与站点形象入口():
 
 def test_模板保留旧功能与守卫_token():
     src = TC.read_text(encoding="utf-8")
+    # v7.8.0：页面脚本迁到 static/admin-theme-center.js，脚本侧 token 从模板+JS 合并文本里查
+    src_all = src + "\n" + (ROOT / "myblog/static/admin-theme-center.js").read_text(encoding="utf-8")
     # 旧守卫 token（test_theme_center / test_theme_library / test_wallpaper_media_ref / test_dream_theme_v710）
     for tok in ('data-pack="{{ p.id }}"', 'class="btn tc-apply"', "应用此主题",
                 "tc_preview=1", "['dream', '梦屿']",
                 "{% for it in media %}", "wp-lib-grid",
                 "wp[wpLibTarget] = it.getAttribute('data-url')", "renderWp()",
                 'id="tcRollbackBtn"', 'id="wsFields"', 'id="tcMarketGrid"', 'id="tcJson"'):
-        assert tok in src, "模板丢了守卫 token：%s" % tok
+        assert tok in src_all, "模板丢了守卫 token：%s" % tok
     assert src.count("data-wplib=") >= 2, "亮色/暗色两个壁纸槽位都要能从媒体库选"
     for bad in ("setProperty", "applyThemeTokens", 'data-path="css"', 'data-path="tokens.dark'):
         assert bad not in src, "模板出现禁止 token：%s" % bad

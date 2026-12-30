@@ -12,41 +12,8 @@
     <p>⏳ <b>AI 摘要生成正在后台进行…</b>（任务 <code>{{ task_id }}</code>）</p>
     <p class="auth-tip" id="ai-task-msg">已提交，页面会自动刷新结果；期间不占用写作 / 请求等待。</p>
   </div>
-  <script>
-  (function () {
-    var tid = {{ task_id|tojson }};
-    var msg = document.getElementById('ai-task-msg');
-    if (!tid || !msg) { return; }
-    var url = {{ url_for('admin.task_status', task_id='__TID__')|tojson }}.replace('__TID__', encodeURIComponent(tid));
-    var rounds = 0;
-    var timer = setInterval(function () {
-      rounds += 1;
-      if (rounds > 100) {
-        clearInterval(timer);
-        msg.textContent = '⚠️ 轮询超时（任务可能仍在进行），请刷新页面确认结果。';
-        return;
-      }
-      fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (d.state === 'done') {
-            clearInterval(timer);
-            msg.textContent = '✅ 生成完成，正在刷新结果…';
-            setTimeout(function () { window.location.href = window.location.pathname; }, 800);
-          } else if (d.state === 'error') {
-            clearInterval(timer);
-            msg.textContent = '❌ 任务失败：' + (d.error || d.message || '未知错误');
-          } else if (d.state === 'unknown') {
-            clearInterval(timer);
-            msg.textContent = '⚠️ 任务状态已过期或不存在，请刷新页面确认结果。';
-          } else {
-            msg.textContent = '进行中…（' + (d.message || '') + '）';
-          }
-        })
-        .catch(function () { /* 网络抖动：下一轮继续 */ });
-    }, 3000);
-  })();
-  </script>
+  <script type="application/json" id="page-data">{{ {"task_id": task_id, "url": url_for("admin.task_status", task_id="__TID__")} | tojson }}</script>
+  <script src="{{ url_for('static', filename='admin-ai-summary.js') }}?v={{ admin_css_v }}"></script>
   {% endif %}
 
   <div class="section-box" style="margin-bottom:16px;">
@@ -103,7 +70,7 @@
               <button type="submit" class="btn small">{{ '🔄 重新生成' if r.summary else '🤖 生成' }}</button>
             </form>
             {% if r.summary %}
-            <form method="post" action="{{ url_for('admin.ai_summary_clear', post_id=r.p.id) }}" style="display:inline;" onsubmit="return confirm('确定清除该篇 AI 摘要？前台将不再展示。');">
+            <form method="post" action="{{ url_for('admin.ai_summary_clear', post_id=r.p.id) }}" style="display:inline;" data-confirm="确定清除该篇 AI 摘要？前台将不再展示。">
               {{ csrf_input() }}
               <button type="submit" class="btn ghost small">🗑️ 清除</button>
             </form>

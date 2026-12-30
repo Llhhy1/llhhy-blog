@@ -187,14 +187,14 @@ def test_主题中心提供从媒体库选的入口():
 
 
 def test_主题中心的媒体库选择会写进壁纸状态():
-    src = _read("myblog/templates/admin/theme_center.html")
+    src = _read("myblog/templates/admin/theme_center.html") + _read("myblog/static/admin-theme-center.js")  # v7.8.0 脚本已迁出
     assert "wp[wpLibTarget] = it.getAttribute('data-url')" in src, \
         "选中媒体库图片后必须写进壁纸状态，否则「从媒体库选」是死的"
     assert "renderWp()" in src, "选择后必须重渲染预览"
 
 
 def test_媒体库页提供设为壁纸入口():
-    src = _read("myblog/templates/admin/media_lib.html")
+    src = _read("myblog/templates/admin/media_lib.html") + _read("myblog/static/admin-media-lib.js")  # v7.8.0 脚本已迁出
     assert "set-wallpaper" in src, "媒体库页缺少「设为壁纸」按钮"
     assert "/api/theme" in src, "「设为壁纸」必须走 /api/theme"
     assert "X-CSRF-Token" in src, "写壁纸的请求必须带 CSRF 头"

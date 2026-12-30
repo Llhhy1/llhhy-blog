@@ -13,7 +13,7 @@
   <form method="post" action="{{ url_for('admin.tags') }}" class="inline-form" style="margin-top:10px;">
         {{ csrf_input() }}
     <input type="hidden" name="action" value="merge">
-    <button type="submit" class="btn" onclick="return confirm('合并大小写/空白重复的标签，并清理 0 使用的标签？');">一键整理（合并重复 + 清理未使用）</button>
+    <button type="submit" class="btn" data-confirm="合并大小写/空白重复的标签，并清理 0 使用的标签？">一键整理（合并重复 + 清理未使用）</button>
     {% if orphan_count %}
       <span style="color:#b8860b;margin-left:8px;">有 {{ orphan_count }} 个 0 使用标签可被清理</span>
     {% endif %}
@@ -35,7 +35,7 @@
           </td>
           <td data-label="文章数">{{ used }}</td>
           <td data-label="操作">
-            <form method="post" action="{{ url_for('admin.delete_tag', tid=t.id) }}" class="inline-form" onsubmit="return confirm('确定删除？');">
+            <form method="post" action="{{ url_for('admin.delete_tag', tid=t.id) }}" class="inline-form" data-confirm="确定删除？">
                   {{ csrf_input() }}
               <button type="submit" class="link-danger" {% if used %}disabled title="该标签正被文章使用"{% endif %}>删除</button>
             </form>

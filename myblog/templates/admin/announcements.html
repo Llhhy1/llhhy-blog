@@ -60,7 +60,7 @@
                   {{ csrf_input() }}
                   <button type="submit" class="btn-sm">{{ '停用' if a.active else '启用' }}</button>
                 </form>
-                <form method="post" action="{{ url_for('admin.delete_announcement', aid=a.id) }}" class="inline-form" onsubmit="return confirm('确定删除？公告不进回收站，删了无法恢复。');">
+                <form method="post" action="{{ url_for('admin.delete_announcement', aid=a.id) }}" class="inline-form" data-confirm="确定删除？公告不进回收站，删了无法恢复。">
                   {{ csrf_input() }}
                   <button type="submit" class="link-danger">删除</button>
                 </form>
@@ -98,18 +98,4 @@
     {% endif %}
   </div>
 
-  <script>
-  (function () {
-    document.querySelectorAll("[data-edit-row]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var r = document.getElementById(b.getAttribute("data-edit-row"));
-        if (!r) return;
-        var open = r.style.display === "none";
-        r.style.display = open ? "" : "none";
-        b.setAttribute("aria-expanded", open ? "true" : "false");
-        b.classList.toggle("primary", open);
-      });
-    });
-  })();
-  </script>
 {% endblock %}

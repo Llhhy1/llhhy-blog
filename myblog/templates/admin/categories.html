@@ -19,7 +19,7 @@
           <td data-label="文章数">{{ c.posts.filter_by(in_trash=False).count() }}</td>
           <td class="row-ops" data-label="操作">
             <button type="button" class="link-btn" data-edit-row="edit-{{ c.id }}">✏️ 编辑</button>
-            <form method="post" action="{{ url_for('admin.delete_category', cid=c.id) }}" class="inline-form del-form" onsubmit="return confirm('直接删除该分类？其下文章会变成「无分类」。');">
+            <form method="post" action="{{ url_for('admin.delete_category', cid=c.id) }}" class="inline-form del-form" data-confirm="直接删除该分类？其下文章会变成「无分类」。">
                   {{ csrf_input() }}
               <button type="submit" class="link-danger">删除</button>
             </form>
@@ -55,25 +55,5 @@
   </table>
   {{ btn('返回仪表盘', url_for('admin.dashboard'), kind='') }}
 
-  <script>
-  (function () {
-    document.querySelectorAll("[data-edit-row]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var r = document.getElementById(b.getAttribute("data-edit-row"));
-        if (!r) return;
-        r.style.display = r.style.display === "none" ? "" : "none";
-      });
-    });
-    document.querySelectorAll(".merge-form").forEach(function (f) {
-      f.addEventListener("submit", function (e) {
-        var sel = f.querySelector('select[name="move_to"]');
-        var target = sel && sel.value ? sel.options[sel.selectedIndex].text : "";
-        var msg = target
-          ? '删除该分类，并把其下文章转移到「' + target + '」？'
-          : '直接删除该分类？其下文章会变成「无分类」。';
-        if (!confirm(msg)) e.preventDefault();
-      });
-    });
-  })();
-  </script>
+  <script src="{{ url_for('static', filename='admin-categories.js') }}?v={{ admin_css_v }}"></script>
 {% endblock %}

@@ -614,6 +614,9 @@ def test_选图格子有行高兜底与名字(app):
     assert ".album-picker-name" in css, "选图格子必须有名字层"
 
     tpl = _io.open(_TPL, encoding="utf-8").read()
+    # v7.8.0：页面脚本迁到 static/admin-album-edit.js，脚本侧断言合并查
+    with _io.open(_os.path.join(_os.path.dirname(_TPL), "..", "..", "static", "admin-album-edit.js"), encoding="utf-8") as _f:
+        tpl += _f.read()
     assert "album-picker-thumb" in tpl, "缩略图要包一层 thumb，比例与裁切由它负责"
     assert "album-picker-name" in tpl, "渲染逻辑要输出名字"
     assert "readJson" in tpl, "上传链路必须用 readJson，否则 500/413 会抛 Unexpected token '<'"

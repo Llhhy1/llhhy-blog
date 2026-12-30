@@ -35,7 +35,7 @@
 </div>
 
 <form method="post" action="{{ url_for('admin.config_rollback', snapshot_id=snapshot_id) }}"
-      onsubmit="return confirm('确认回滚 {{ changes | length }} 项配置？当前值会被覆盖。');">
+      data-confirm="确认回滚 {{ changes | length }} 项配置？当前值会被覆盖。">
   {{ csrf_input() }}
   <input type="hidden" name="confirm" value="yes">
   <p class="hint">

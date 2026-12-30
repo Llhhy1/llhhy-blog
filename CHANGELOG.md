@@ -10,6 +10,34 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.8.0（2026-12-30 · 严格 CSP：script-src 去 unsafe-inline，改 'self' + 每请求 nonce）
+
+来源：v7.7.2 落地 CSP Report-Only 观察期并盘点出 21 个模板的内联脚本 / 42 个模板的 46 处内联 `on*` 处理器；站主指示「全做了」后完成全量迁移并收紧强制策略。
+
+### 内联脚本全部外链化（20 个后台模板 + 1 个前台入口 + 1 个公开 SSR 基座）
+- 新增 `myblog/static/` 下 16 个页面脚本：`admin-base.js`（原 `admin/base.html` 6 段：防闪烁外的抽屉/更新横幅/复制+侧栏滚动记忆/SSE 角标/data-label 补齐）、`admin-theme-center.js`(657 行)、`admin-edit-post.js`(522)、`admin-album-edit.js`(290)、`admin-media-lib.js`(253)、`admin-write.js`(115)、`admin-seo.js`(108)、`admin-my-posts.js`、`admin-settings.js`、`admin-ai-summary.js`、`admin-backup.js`、`admin-links.js`、`admin-plugins.js`、`admin-categories.js`、`admin-comments.js`、`admin-mcp-instruction.js`
+- 新增 `static/boot-theme.js`（防闪烁）：`admin/base.html`、`admin/login.html`、`admin/setup.html`、公开 `templates/base.html` 与前台 `vue-frontend/index.html`（构建产物 `boot-theme.js`）统一改引外部文件
+- 页面参数改由 `<script type="application/json" id="page-data">` 数据块传入（`theme_center` / `edit_post` / `album_edit` / `media_lib` / `seo` / `ai_summary` / `backup`，均排在脚本之前）；后台全局参数（csrf、评论/留言 URL）走 `<body data-*>` → `window.__ADMIN__`
+- `admin/announcements`、`admin/series` 的内联脚本完全消失（编辑行展开收口进基座）
+
+### 内联事件处理器收口（46 处 / 42 个模板）
+- `admin-base.js` 新增委托：`data-confirm`（表单提交 + 按钮点击二次确认，支持 `\n` 转义换行）、`data-autosubmit`（下拉变更即提交）、`data-edit-row`（编辑行展开/收起，含 `aria-expanded`/`primary` 切换）、`data-copy-target`（复制指定节点文本并反馈）、`data-prompt-password`（用户管理重置密码弹窗）
+- `seo.html` 4 个按钮改 id 绑定（`admin-seo.js`）；`register.html` 验证码刷新改 `data-captcha-refresh`（`static/script.js` 委托）
+- 所有 `onsubmit="return confirm(...)"` / `onclick="return confirm(...)"` 改为 `data-confirm="..."`；带 Jinja 文件名的 `|tojson` 改普通插值（自动转义）
+
+### CSP 强制策略收紧（S-2 落地）
+- `security.py`：`Content-Security-Policy` 的 `script-src` 由 `'self' 'unsafe-inline'` 改为 `'self' 'nonce-<每请求随机>'`；`style-src` 仍保留 `'unsafe-inline'`（内联 style 属性与 Vue 动态样式依赖）；`unsafe-eval` 继续禁止
+- `app.py`：`before_request` 生成 `g.csp_nonce = secrets.token_urlsafe(16)`；新增模板过滤器 `csp_nonce_scripts` —— 给超管「自定义页脚代码」`footer_html` 里无 `src` 的 `<script>` 补 `nonce`（已有 nonce 不覆盖、外链不动），`templates/base.html` 改走该过滤器，保留自定义统计脚本在严格 CSP 下可执行
+- `CSP_REPORT_ONLY` 开关保留（观察策略为无 nonce 的 `script-src 'self'`），默认关闭
+- 前台 SPA 由 Nginx 静态服务、不下发 Flask CSP 头；`vue-frontend/index.html` 内联防闪烁脚本仍迁到 `/boot-theme.js` 以保持一致
+
+### 测试
+- 新增 `tests/test_csp_strict_v780.py`（8 条）：模板零内联脚本/零 `on*`、强制 CSP 形态、nonce 随机、footer nonce 注入、数据块顺序、静态脚本引用存在、基座委托齐全、注册页验证码委托、基座加载位置
+- 更新旧守卫：`test_csp_no_eval_v600.py`（改为断言 self+nonce 无 unsafe-inline）、`test_footer_html_v545.py`（SSR 页脚 nonce 注入）、`test_v772_admin_polish.py`（slug 预览改查外部 js、CSP 形态）、`test_v770_upgrade.py`（data-label 改查 admin-base.js）、`test_theme_center_redesign_v760.py`（守卫 token 改模板+JS 合并查）
+- 真浏览器回归（本地 36 个后台页 + SSR `/login` `/register`）：0 CSP 违例、0 pageerror；`data-confirm` 弹窗/取消不提交、`data-edit-row` 展开、评论全选、slug 预览、SEO 自检按钮、主题中心渲染、编辑页/相册页/媒体库数据块解析、插件页、`footer_html` 脚本经 nonce 执行、注册验证码点击刷新全部实测通过
+
+**无接口变更 / 无迁移（head 仍 `f3b8d1c6a2e4`、45 表）/ 无新依赖；前端重建（`index.html` 改引 `/boot-theme.js`，入口 hash 仍 `index-BtxkH4EW.js` / `index-Bvd9DiDF.css`）。**
+
 ## v7.7.2（2026-12-30 · 后台真浏览器回归补漏 + CSP 观察期开关）
 
 来源：v7.7.1 上线后按计划做后台真浏览器回归（26 个后台页 × 1440/390 × 亮/暗），实测发现 v7.7.0 的去框线段没覆盖干净：

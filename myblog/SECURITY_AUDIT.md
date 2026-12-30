@@ -1005,6 +1005,19 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R198 · v7.8.0（严格 CSP：script-src 去 unsafe-inline，改 self+每请求 nonce）
+
+**范围**：`myblog/security.py`（CSP 强制策略改 `'self' 'nonce-…'`、`_csp_nonce()`）、`myblog/app.py`（`before_request` 生成 nonce、`csp_nonce_scripts` 模板过滤器）、`myblog/templates/**`（42 个模板内联脚本/on* 迁出）、`myblog/static/admin-*.js` ×16 + `boot-theme.js`、`vue-frontend/index.html` + `public/boot-theme.js`。无新路由、无权限变更、无表结构变更、无迁移。
+
+| 项 | 结论 |
+|---|---|
+| 强制 CSP | `script-src 'self' 'nonce-<随机>'`；无 `unsafe-inline` / `unsafe-eval`；`style-src` 保留 `'unsafe-inline'`（内联 style 属性依赖，非脚本执行面） |
+| 内联脚本面 | 全模板扫描：0 个内联可执行 `<script>`、0 个内联 `on*` 处理器；仅剩 `<script type="application/json">` 数据块（非执行脚本，浏览器不执行且不触发 CSP） |
+| nonce 安全性 | `secrets.token_urlsafe(16)` 每请求随机、不落盘不缓存；同一响应内 CSP 头与 footer_html 注入共用 `g.csp_nonce` |
+| footer_html 信任边界 | 维持「仅超管可写、原样输出」不变；新增过滤器只给无 `src` 的 `<script>` 补 nonce，不改变 HTML 内容，外链脚本与已有 nonce 不动 |
+| 观察期开关 | `CSP_REPORT_ONLY` 保留（默认关）；开启时额外下发 `script-src 'self'`（无 nonce）的 Report-Only 头 |
+| 残余风险 | 内联 style / `style=` 属性仍可被注入（已有 `custom_css` 转义与白名单，属既有取舍）；非脚本面未收紧 |
+
 ## R197 · v7.7.2（后台回归补漏 + CSP 观察期开关）安全审查
 
 **范围**：`myblog/config.py`（新增 `CSP_REPORT_ONLY` / `CSP_REPORT_URI`）、`myblog/security.py`

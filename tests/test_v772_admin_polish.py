@@ -40,9 +40,11 @@ def test_手机端后台表格卡片化不再描边():
 
 
 def test_站点设置slug预览请求正确路由():
-    s = _read("myblog/templates/admin/settings.html")
-    assert "'/admin/api/slug-preview?title='" in s
-    assert "open('GET', '/api/slug-preview" not in s
+    # v7.8.0 起脚本迁到 static/admin-settings.js，模板只引用外部文件
+    js = _read("myblog/static/admin-settings.js")
+    assert "'/admin/api/slug-preview?title='" in js
+    assert "open('GET', '/api/slug-preview" not in js
+    assert "admin-settings.js" in _read("myblog/templates/admin/settings.html")
 
 
 def _headers_with(config):
@@ -66,9 +68,10 @@ def test_开启后观察策略收紧script_src且强制策略不变():
     h = _headers_with({"CSP_REPORT_ONLY": True})
     enforce = h.get("Content-Security-Policy", "")
     ro = h.get("Content-Security-Policy-Report-Only", "")
-    assert "script-src 'self' 'unsafe-inline'" in enforce, "强制策略不得改变"
+    # v7.8.0 起强制策略已是 self+nonce（无 unsafe-inline）；观察策略保持无 nonce 的 self
+    assert "script-src 'self' 'nonce-" in enforce and "unsafe-inline" not in enforce.split("style-src")[0]
     assert "script-src 'self';" in ro and "unsafe-inline" not in ro.split("style-src")[0], \
-        "观察策略 script-src 必须去掉 unsafe-inline：%s" % ro
+        "观察策略 script-src 必须只含 'self'：%s" % ro
     assert "style-src 'self' 'unsafe-inline'" in ro
     assert "report-uri" not in ro
 

@@ -74,7 +74,7 @@
                     <button type="submit" class="btn-mini">{{ '停用' if it.enabled else '启用' }}</button>
                   </form>
                   <form method="post" action="{{ url_for('admin.nav_entry_delete', item_id=it.id) }}" class="inline-form"
-                        onsubmit="return confirm('确定删除入口「{{ it.label }}」？此操作可用配置回滚恢复。');">
+                        data-confirm="确定删除入口「{{ it.label }}」？此操作可用配置回滚恢复。">
                     {{ csrf_input() }}
                     <button type="submit" class="btn-mini btn-danger">删除</button>
                   </form>

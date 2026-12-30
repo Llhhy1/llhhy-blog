@@ -10,9 +10,10 @@
 import io
 import os
 import random
+import secrets
 import string
 
-from flask import session, current_app, has_app_context, request
+from flask import session, current_app, g, has_app_context, request
 
 _CAPTCHA_SESSION_KEY = "captcha_answer"
 _CAPTCHA_PASS_KEY = "captcha_passed"   # noqa: S105 —— 这是 session 键名，不是密码
@@ -64,16 +65,16 @@ def security_headers(resp):
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     # v7.7.0（S-8）：显式关闭不需要的敏感能力（定位/麦克风/摄像头）
     resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
-    # CSP：default-src 'self'；script/style 允许内联（后台模板 + Vue 产物 + v5.4.5 起
-    # footer_html 超管自定义脚本，故 unsafe-inline 必须保留）；img/connect/media 放宽；
-    # 不允许 frame 嵌套（配合 X-Frame-Options）；font 同源。
-    # v6.0.0：去掉 unsafe-eval —— 前端 Vue 3.5 走 runtime-only 构建、源码与产物
-    # 均无 eval/new Function（由 test_csp_no_eval_v600.py 守卫），去掉后功能零回退，
-    # 但能拦截 eval 类注入。inline 保留是有意取舍，勿顺手删除。
-    resp.headers.setdefault("Content-Security-Policy", _csp_policy(script_src="'self' 'unsafe-inline'"))
-    # v7.7.2（S-2 前置）：观察期模式。仅当配置 CSP_REPORT_ONLY=true 时追加
-    # Report-Only 头（只报告、不拦截）：script-src 收紧为 'self'（去 unsafe-inline），
-    # 其余指令与强制策略一致；用于盘点去掉内联豁免后的违例清单，不改变线上行为。
+    # CSP：default-src 'self'；script-src **不再含 unsafe-inline**（v7.8.0 · S-2 落地）：
+    #   后台全部内联脚本/内联 on* 处理器已迁到 static/*.js 与 data-* 委托；
+    #   仅超管「自定义页脚代码」里的内联 <script> 通过每请求随机 nonce 放行
+    #   （templates/base.html 走 csp_nonce_scripts 过滤器给 footer_html 的 <script> 补 nonce）。
+    #   style-src 仍保留 unsafe-inline（模板内联 style 属性与 Vue 动态样式依赖）。
+    #   v6.0.0 起已去掉 unsafe-eval（Vue runtime-only 无 eval/new Function）。
+    nonce = _csp_nonce()
+    resp.headers.setdefault("Content-Security-Policy", _csp_policy(script_src="'self' 'nonce-" + nonce + "'"))
+    # v7.7.2 观察期开关：仅当 CSP_REPORT_ONLY=true 时追加 Report-Only 头（只报告不拦截），
+    # 策略为 script-src 'self'（无 nonce，用于验证零内联脚本）。默认关闭，线上不下发。
     if has_app_context() and current_app.config.get("CSP_REPORT_ONLY"):
         ro = _csp_policy(script_src="'self'")
         uri = (current_app.config.get("CSP_REPORT_URI") or "").strip()
@@ -83,8 +84,19 @@ def security_headers(resp):
     return resp
 
 
+def _csp_nonce():
+    """取本请求的 CSP nonce（由 app.before_request 预先生成，模板过滤器也读它）；缺失时现场补一个。"""
+    if has_app_context():
+        n = getattr(g, "csp_nonce", None)
+        if not n:
+            n = secrets.token_urlsafe(16)
+            g.csp_nonce = n
+        return n
+    return secrets.token_urlsafe(16)
+
+
 def _csp_policy(script_src):
-    """拼 CSP 策略字符串；强制与观察期只差 script-src 是否含 unsafe-inline。"""
+    """拼 CSP 策略字符串；强制策略用 nonce，观察策略与它只差 script-src。"""
     return (
         "default-src 'self'; "
         "script-src " + script_src + "; "

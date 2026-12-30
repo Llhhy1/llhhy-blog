@@ -16,7 +16,7 @@
                   {{ csrf_input() }}
               <button type="submit" class="link-mark">还原</button>
             </form>
-            <form method="post" action="{{ url_for('admin.purge_post', rid=r.id) }}" class="inline-form" onsubmit="return confirm('彻底删除不可恢复，确定？');">
+            <form method="post" action="{{ url_for('admin.purge_post', rid=r.id) }}" class="inline-form" data-confirm="彻底删除不可恢复，确定？">
                   {{ csrf_input() }}
               <button type="submit" class="link-danger">彻底删除</button>
             </form>

@@ -254,3 +254,11 @@ bindUpload("cover-upload-btn", "cover-image-input", (url) => {
     } catch (e) { alert("点赞失败，请重试"); }
   });
 })();
+
+// v7.8.0：注册页验证码点击刷新（原内联 onclick，改为 data-captcha-refresh 委托，满足严格 CSP）
+document.addEventListener("click", function (e) {
+  var img = e.target.closest ? e.target.closest("img[data-captcha-refresh]") : null;
+  if (!img) return;
+  var base = img.getAttribute("data-captcha-refresh");
+  img.src = base + (base.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now();
+});

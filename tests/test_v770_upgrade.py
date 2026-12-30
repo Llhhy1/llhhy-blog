@@ -73,9 +73,11 @@ def test_vh残留为0():
 
 
 def test_后台表格自动补data_label脚本():
-    s = _read(ROOT / "myblog/templates/admin/base.html")
+    # v7.8.0 起脚本迁到 static/admin-base.js，模板只引用外部文件
+    s = _read(ROOT / "myblog/static/admin-base.js")
     assert "data-label" in s and "stamp()" in s, "后台基座缺 data-label 自动补齐脚本"
     assert "setAttribute('data-label'" in s
+    assert "admin-base.js" in _read(ROOT / "myblog/templates/admin/base.html")
 
 
 def test_上传路由全部升为admin_required():

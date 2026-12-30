@@ -152,6 +152,7 @@ def test_亮暗token都达到可读对比度():
 def test_布局枚举与后台主题工坊都认识dream():
     assert "dream" in bundles.LAYOUT_MODES
     admin = ADMIN_TC.read_text(encoding="utf-8")
+    admin += (ROOT / "myblog" / "static" / "admin-theme-center.js").read_text(encoding="utf-8")
     assert "['dream', '梦屿']" in admin, "后台主题工坊的布局下拉缺少梦屿"
     ids = [b["id"] for b in bundles.list_bundles()]
     assert "mengyu" in ids and "zhanghui" in ids, "内置包列表应同时包含章回与梦屿"

@@ -8,16 +8,7 @@
   <style>
     :root { --accent: {{ accent_hex }}; }
   </style>
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem('theme');
-        var dark = t === 'dark' ||
-          (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.setAttribute('data-theme', 'dark');
-      } catch (e) {}
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='boot-theme.js') }}?v={{ admin_css_v }}"></script>
 </head>
 <body class="admin">
   <div class="admin-auth-wrap">

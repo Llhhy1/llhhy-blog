@@ -23,7 +23,7 @@
           <td data-label="操作">
             <a class="link-btn" href="{{ url_for('admin.mcp_instruction', kind='diag') }}">AI 接入指令</a>
             <form method="post" action="{{ url_for('admin.mcp_services_toggle', which='diag') }}" class="inline-form"
-                  onsubmit="return confirm('{{ '确定停止只读诊断服务？停止后 /mcp 对外返回 404，所有 AI 连接立即失效。' if diag_enabled else '确定开启只读诊断服务？' }}');">
+                  data-confirm="{{ '确定停止只读诊断服务？停止后 /mcp 对外返回 404，所有 AI 连接立即失效。' if diag_enabled else '确定开启只读诊断服务？' }}">
               {{ csrf_input() }}
               <input type="hidden" name="enable" value="{{ '0' if diag_enabled else '1' }}">
               <button type="submit" class="{{ 'link-danger' if diag_enabled else 'link-btn' }}">{{ '⏹ 停止' if diag_enabled else '▶️ 开启' }}</button>
@@ -41,7 +41,7 @@
           <td data-label="操作">
             <a class="link-btn" href="{{ url_for('admin.mcp_instruction', kind='write') }}">AI 接入指令</a>
             <form method="post" action="{{ url_for('admin.mcp_services_toggle', which='write') }}" class="inline-form"
-                  onsubmit="return confirm('{{ '确定停止写能力服务？停止后 /mcp-write 对外返回 404，所有 AI 连接立即失效。' if write_enabled else '确定开启写能力服务？' }}');">
+                  data-confirm="{{ '确定停止写能力服务？停止后 /mcp-write 对外返回 404，所有 AI 连接立即失效。' if write_enabled else '确定开启写能力服务？' }}">
               {{ csrf_input() }}
               <input type="hidden" name="enable" value="{{ '0' if write_enabled else '1' }}">
               <button type="submit" class="{{ 'link-danger' if write_enabled else 'link-btn' }}">{{ '⏹ 停止' if write_enabled else '▶️ 开启' }}</button>
@@ -100,7 +100,7 @@
             </form>
             <a class="link-btn" href="{{ url_for('admin.mcp_services', edit=r.id) }}">编辑</a>
             <form method="post" action="{{ url_for('admin.mcp_services_delete', sid=r.id) }}" class="inline-form"
-                  onsubmit="return confirm('确定删除外部服务「{{ r.name }}」？其登记的密文 token 将一并清除，且不可恢复。');">
+                  data-confirm="确定删除外部服务「{{ r.name }}」？其登记的密文 token 将一并清除，且不可恢复。">
               {{ csrf_input() }}
               <button type="submit" class="link-danger">删除</button>
             </form>

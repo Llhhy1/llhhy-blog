@@ -41,7 +41,7 @@
               {% endif %}
               <form method="post" action="{{ url_for('admin.album_delete', aid=a.id) }}"
                     class="inline-form"
-                    onsubmit="return confirm('删除相册「{{ a.title }}」？\n\n只删编排关系，媒体文件仍保留在媒体库。');">
+                    data-confirm="删除相册「{{ a.title }}」？\n\n只删编排关系，媒体文件仍保留在媒体库。">
                 {{ csrf_input() }}
                 <button type="submit" class="btn small danger">删除</button>
               </form>

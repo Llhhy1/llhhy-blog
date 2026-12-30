@@ -156,7 +156,9 @@ def test_dashboard_and_summary_regions_are_province_level(app, client, _cleanup)
 
 
 def test_summary_hot_searches_masked(app, client, _cleanup):
-    kw_ok = "v790kw" + _r()
+    # 正常词后缀用纯字母随机：token_hex 偶发出现 7 位以上连续数字，会被
+    # public_keyword 的「长数字串」规则过滤（CI 曾随机命中 v790kwf8982434）
+    kw_ok = "v790kw" + "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(8))
     phone = "13912345678"
     email = "v790kw" + _r() + "@example.com"
     with app.app_context():

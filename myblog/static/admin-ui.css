@@ -65,33 +65,34 @@ body.admin .side-logo .logo-dot {
   border-radius: 3px;
 }
 body.admin .side-nav {
-  padding: 6px 10px 14px;
-  gap: 1px;
+  padding: 6px 10px 16px;
+  gap: 2px;
 }
 body.admin .side-group {
-  margin: 16px 8px 6px;
+  margin: 20px 8px 8px;
   padding: 0;
   color: var(--text-muted);
-  font-size: var(--type-2xs, 11px);
+  font-size: var(--type-xs, 12px);
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: none;
 }
 body.admin .side-group:first-child {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 body.admin .side-nav a {
   margin-bottom: 0;
-  padding: 7px 10px;
+  padding: 9px 12px;
   border-left: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--text-muted);
-  font-size: var(--type-sm, 13px);
+  font-size: var(--type-base, 15px);
   font-weight: 500;
+  line-height: var(--leading-base, 1.6);
   transition: background-color var(--ui-dur-fast, 120ms) ease, color var(--ui-dur-fast, 120ms) ease;
 }
 body.admin .side-nav a:hover {
-  padding-left: 10px;
+  padding-left: 12px;
   background: var(--a-hover);
   color: var(--text);
 }
@@ -102,11 +103,11 @@ body.admin .side-nav a.active {
   border-left-color: transparent;
 }
 body.admin .side-nav .nav-emoji {
-  width: 18px;
-  font-size: var(--type-meta, 14px);
+  width: 22px;
+  font-size: var(--type-md, 16px);
   line-height: var(--leading-flat, 1);
   filter: grayscale(1);
-  opacity: .55;
+  opacity: .6;
 }
 body.admin .side-nav a.active .nav-emoji {
   opacity: .85;
@@ -1144,4 +1145,48 @@ body.admin .badge-warn { background: var(--edge-warn, #ffe7ba); color: #8a5b10; 
 /* 宽屏主区居中 */
 body.admin .admin-main {
   margin: 0 auto;
+}
+
+/* ---------- 13. 抽屉侧栏排版加大（手机/平板 ≤1100px）----------
+   admin.css 的 ≤1100 规则被本文件更高特异性压掉，导致抽屉菜单 13px / 7px 内边距过挤。
+   这里统一放大字号、行高与分组间距，触控目标 ≥44px。 */
+@media (max-width: 1100px) {
+  body.admin .admin-sidebar {
+    width: 300px;
+    max-width: 86%;
+    border-radius: 0 16px 16px 0;
+  }
+  body.admin .side-logo {
+    padding: 18px 18px 14px;
+    font-size: var(--type-md, 16px);
+  }
+  body.admin .admin-sidebar .side-nav {
+    padding: 8px 12px 18px;
+    gap: 4px;
+  }
+  body.admin .admin-sidebar .side-group {
+    margin: 22px 10px 8px;
+    font-size: var(--type-xs, 12px);
+    letter-spacing: .06em;
+  }
+  body.admin .admin-sidebar .side-group:first-child {
+    margin-top: 8px;
+  }
+  body.admin .admin-sidebar .side-nav a {
+    padding: 12px 14px;
+    min-height: 44px;
+    border-radius: 10px;
+    font-size: var(--type-base, 15px);
+    line-height: var(--leading-base, 1.6);
+  }
+  body.admin .admin-sidebar .side-nav a:hover {
+    padding-left: 14px;
+  }
+  body.admin .admin-sidebar .side-nav .nav-emoji {
+    width: 24px;
+    font-size: var(--type-md, 16px);
+  }
+  body.admin .admin-sidebar .side-user-card {
+    padding: 14px 16px;
+  }
 }

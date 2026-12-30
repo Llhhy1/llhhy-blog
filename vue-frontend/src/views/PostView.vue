@@ -74,7 +74,7 @@
         </div>
 
         <div v-if="post.series" class="series-nav">
-          <span class="series-name">📚 系列：<router-link :to="`/series/${post.series.slug}`">{{ post.series.name }}</router-link></span>
+          <span class="series-name">📚 系列：<router-link :to="`/series/${post.series.slug}`">{{ post.series.name }}</router-link><span v-if="post.series.total" class="series-progress">第 {{ post.series.index }} / {{ post.series.total }} 篇</span></span>
           <div class="series-prev-next">
             <router-link v-if="post.series.prev" :to="`/post/${post.series.prev.slug}`" class="series-link">← {{ post.series.prev.title }}</router-link>
             <span v-else class="series-link disabled">已是第一篇</span>

@@ -10,6 +10,28 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.10.0（2026-12-30 · 系列篇号 + 随机漫游 + 后台抽屉菜单排版）
+
+### 1. 系列「第 N/M 篇」
+- `GET /api/post/<slug>` 的 `series` 对象新增 `index`（可见系列内第几篇，1 起；找不到为 0）与 `total`（系列可见篇数）；`prev`/`next` 口径不变。
+- 文章页系列条显示「第 N / M 篇」（`series-progress`）；草稿/定时/回收站/隐私文章不计入篇数与序号。
+- 无迁移、无新表。
+
+### 2. 随机漫游
+- 新增公开只读接口 `GET /api/random`：走 `visible_posts_query()` 随机取一篇可见文章，只返回 `slug` / `title`；空库返回 `404 {"error":"no_posts"}`；限流 60 次/分钟；响应带 `Cache-Control: no-store`，防边缘缓存把随机结果固定成同一篇。
+- 前台新增 `/random`（`RandomView.vue`）：拉取后 `router.replace('/post/<slug>')`，失败 toast 并回首页；抽屉导航与顶栏「更多」各加一个「🎲 随机漫游」入口（中英文词典齐平）。
+
+### 3. 后台侧栏抽屉菜单排版修正
+- 站主截图反馈手机端抽屉菜单「字体太小、间距太小」：`admin.css` 的 ≤1100px 规则（15px / 12px 14px / 44px 触控）被 v7.9.0 `admin-ui.css` 更高特异性规则（13px / 7px 10px）压掉。
+- `admin-ui.css` 基础侧栏菜单上调：导航项字号 `--type-base`(15px)、`padding: 9px 12px`、圆角 8px；分组标题 `--type-xs`(12px)、上间距 20px；图标 22px / 16px。
+- 新增 `@media (max-width: 1100px)` 抽屉段：侧栏宽 300px / `max-width: 86%`、右圆角 16px、菜单 `padding: 12px 14px` + `min-height: 44px` + `gap: 4px`、分组上间距 22px、图标 24px。
+- `admin_css_v` 随 `APP_VERSION` 更新，在线后台样式缓存自动失效。
+
+### 4. 守卫与验证
+- 新增 `tests/test_random_series_v710.py`；更新 `tests/test_admin_redesign_v790.py`（≤1100px 抽屉字号 15px、`min-height: 44px`、`gap: 4px`）。
+- 无新依赖、无数据库迁移（head 仍 `a9c4e7b1d2f3`）；新增 1 条 `/api/*` 路由（`GET /api/random`）。
+- 真实浏览器：手机 390×844 亮/暗抽屉菜单 15px / `12px 14px` / 44px 高，无横向溢出；`/random` 桌面与手机均能落到文章页。
+
 ## v7.9.0（2026-12-30 · footer_html 白名单清洗 + 文章更新标记 + 统计与年报合并单页 + 公开统计脱敏）
 
 来源：站主「补 footer_html 的 bleach 清洗、做评论回复角标 + 文章更新标记；前端的年报和统计合起来（功能重复）；有一些数据不能展示要脱敏」。

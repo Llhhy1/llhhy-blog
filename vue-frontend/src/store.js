@@ -24,6 +24,8 @@ const I18N = {
   zh: {
     "home": "首页", "archive": "归档", "stats": "统计", "about": "关于", "docs": "文档",
     "links": "友链", "circle": "博客圈", "series": "系列", "hot_tags": "热门标签",
+    "random": "随机漫游", "random_loading": "正在为你随机挑选一篇文章…",
+    "random_empty": "暂时没有可漫游的文章", "random_failed": "随机漫游失败，请稍后再试",
     "ecosystem": "生态",
     "gallery": "相册", "gallery_sub": "一次旅程、一段日子的照片与视频归档",
     "all": "全部", "images": "图片", "videos": "视频", "untitled": "未命名",
@@ -140,6 +142,8 @@ const I18N = {
   en: {
     "home": "Home", "archive": "Archive", "stats": "Stats", "about": "About", "docs": "Docs",
     "links": "Links", "circle": "Blog Circle", "series": "Series", "hot_tags": "Hot Tags",
+    "random": "Random", "random_loading": "Picking a random post for you…",
+    "random_empty": "No posts to wander through yet", "random_failed": "Random pick failed, please try again later",
     "ecosystem": "Ecosystem",
     "gallery": "Albums", "gallery_sub": "Photos and videos from one trip or one stretch of time",
     "all": "All", "images": "Images", "videos": "Videos", "untitled": "Untitled",

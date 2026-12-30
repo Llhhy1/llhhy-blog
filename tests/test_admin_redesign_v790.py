@@ -80,3 +80,16 @@ def test_暗色与移动端覆盖():
     assert "body.admin .dash-metrics" in css and "repeat(2, minmax(0, 1fr))" in css
     assert "body.admin .admin-hamburger" in css, "手机端汉堡按钮需白底细边化"
     assert "body.admin .stats-page .range-switch .btn.btn-active" in css
+
+
+def test_抽屉菜单字号与间距不再被压回小号():
+    """v7.9.1：admin-ui.css 高特异性规则曾把 ≤1100px 抽屉菜单压回 13px / 7px 内边距。"""
+    css = _read("myblog/static/admin-ui.css")
+    assert "@media (max-width: 1100px)" in css
+    drawer = css.split("@media (max-width: 1100px)", 1)[1]
+    assert "body.admin .admin-sidebar .side-nav a" in drawer
+    assert "min-height: 44px;" in drawer, "抽屉菜单触控目标需 ≥44px"
+    assert "padding: 12px 14px;" in drawer
+    assert "font-size: var(--type-base, 15px);" in drawer
+    assert "gap: 4px;" in drawer
+    assert "padding: 9px 12px;" in css, "桌面侧栏菜单间距同步放大"

@@ -117,7 +117,7 @@ def test_API文档已删条目且计数同步():
         "### `POST /api/mobile/moment/<int:mid>/delete`",
     ):
         assert head not in md, "API.md 仍收录：" + head
-    assert "共 **173 条**" in md, "API.md 接口总数未同步为 173"
+    assert "共 **177 条**" in md, "API.md 接口总数未同步为 177"
     assert "社交广场 /social](#社交广场-social)（2 条）" in md
     assert "移动端管理 /mobile](#移动端管理-mobile)（71 条）" in md
     assert "本模块共 **71 条**接口（`myblog/api/mobile.py` 63 条" in md

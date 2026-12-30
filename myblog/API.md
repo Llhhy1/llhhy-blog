@@ -1,8 +1,8 @@
 # llhhy-blog API 文档
 
-> 版本：**v7.9.0**（2026-12-30 同步：公开统计脱敏 + 统计与年报合并 —— `/api/stats/dashboard` 不再下发订阅数/待审评论数/订阅环比，`/api/stats/summary` 改为公开字段白名单（去掉爬虫/设备/浏览器/环比/来源），公开属地统一收敛到省级/国家粒度（`dashboard`/`summary`/`review/annual`/`geo/visitors`），热搜词过滤手机号/邮箱/URL 等敏感形态，`/api/stats/referrers` 只回 origin；文章卡片字段新增 `updated_at`/`update_note`；`/annual` 前端页并入 `/stats`。旧接口说明：严格 CSP —— `script-src` 去掉 `unsafe-inline`，改 `'self' + 每请求 nonce`；去框线 + 响应式修正 + 安全加固）
+> 版本：**v7.10.0**（2026-12-30 同步：新增 `GET /api/random` 随机漫游（公开、限流、`Cache-Control: no-store`，只回 `slug`/`title`）；`GET /api/post/<slug>` 的 `series` 对象新增 `index`（第几篇，1 起）与 `total`（系列可见篇数）。上一版说明：后台侧栏抽屉菜单排版修正 —— 纯样式变更，无接口路径/字段变更。更早说明：公开统计脱敏 + 统计与年报合并 —— `/api/stats/dashboard` 不再下发订阅数/待审评论数/订阅环比，`/api/stats/summary` 改为公开字段白名单（去掉爬虫/设备/浏览器/环比/来源），公开属地统一收敛到省级/国家粒度（`dashboard`/`summary`/`review/annual`/`geo/visitors`），热搜词过滤手机号/邮箱/URL 等敏感形态，`/api/stats/referrers` 只回 origin；文章卡片字段新增 `updated_at`/`update_note`；`/annual` 前端页并入 `/stats`。旧接口说明：严格 CSP —— `script-src` 去掉 `unsafe-inline`，改 `'self' + 每请求 nonce`；去框线 + 响应式修正 + 安全加固）
 >
-> 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **173 条**）与后台页面调用的
+> 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **177 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面
 > 共用这些接口；你也可以用它们定制自己的客户端、App 或第三方应用。
 >
@@ -16,7 +16,7 @@
 - [模块结构](#模块结构)
 - [认证与验证码 /auth](#认证与验证码-auth)（17 条）
 - [站点信息 /site](#站点信息-site)（4 条）
-- [文章 /posts](#文章-posts)（20 条）
+- [文章 /posts](#文章-posts)（21 条）
 - [统计 /stats](#统计-stats)（8 条）
 - [社交广场 /social](#社交广场-social)（2 条）
 - [专题 /series](#专题-series)（2 条）
@@ -573,7 +573,7 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 
 ## 文章 /posts
 
-本模块共 17 条接口（文章、分类、标签、归档、评论、搜索与 RSS）。
+本模块共 21 条接口（文章、分类、标签、归档、评论、搜索、随机漫游与 RSS）。
 
 > 文章卡片字段（来自 `api/common.py:_post_summary`）：
 > `slug / title / author / summary / cover / created_at / views / likes / is_pinned /
@@ -592,12 +592,21 @@ v5.5.0 起主题分三层，互不混淆：① **预设包**（`themes.py` 硬�
 - 成功：`200 {"items": [<文章卡片>...], "page": 1, "pages": 3, "total": 20, "per_page": 8}`
 - 失败：`429 {"error": "请求过于频繁，请稍后再试"}`
 
+### `GET /api/random` — 随机漫游
+
+- 鉴权：公开
+- 说明：从「前台可见」文章中随机抽一篇（不含草稿 / 定时未到 / 回收站 / 隐私文章），只回 `slug` 与 `title`；`Cache-Control: no-store`（防边缘缓存把随机结果固定成同一篇）；限流 60 次/分钟
+- 请求：无
+- 成功：`200 {"slug": "...", "title": "..."}`
+- 失败：`404 {"error": "no_posts"}`（暂无可见文章）；`429 {"error": "请求过于频繁，请稍后再试"}`
+- 前端入口：抽屉 / 顶栏「更多」→ `/random`，拉到结果后 `replace` 到 `/post/<slug>`
+
 ### `GET /api/post/<slug>` — 文章详情（正文 + 已通过审核的评论）
 
 - 鉴权：公开（私密文章仅超级管理员可见，其余一律 404）
 - 说明：返回文章卡片字段 + 渲染后的正文 HTML + 已审核评论 + 系列上下篇 + 多语言入口。**本接口会写库**：同 IP 24 小时内对同一篇只计一次阅读量（`views += 1`），并给读者加阅读积分（首次访问会下发 `reader_token` Cookie）；另返回当前读者的 `liked` / `favorited` 布尔值（服务端 ReaderAction 真值，无 Cookie 的匿名访客为 false）。**v7.9.0**：文章卡片字段新增 `updated_at`（仅正文/标题真正改动时刷新）与 `update_note`（更新说明，空串=只显示日期）
 - 请求：`?lang=en`（可选，请求同组译文；不可见则回退本篇）
-- 成功：`200 {<文章卡片字段>, "html": "<正文 HTML>", "comments": [<评论>...], "series": {"slug": "...", "name": "...", "prev": {"slug", "title"} | null, "next": {...} | null} | null, "lang": "zh", "translation_group": "...", "translations": [{"lang", "slug", "title"}], "liked": true, "favorited": false}`
+- 成功：`200 {<文章卡片字段>, "html": "<正文 HTML>", "comments": [<评论>...], "series": {"slug": "...", "name": "...", "index": 1, "total": 5, "prev": {"slug", "title"} | null, "next": {...} | null} | null, "lang": "zh", "translation_group": "...", "translations": [{"lang", "slug", "title"}], "liked": true, "favorited": false}`
 - 失败：`404 {"error": "页面或资源不存在"}`
 
 ### `GET /api/categories` — 分类列表

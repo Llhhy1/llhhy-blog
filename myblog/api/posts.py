@@ -52,6 +52,24 @@ def posts():
         "per_page": per_page,
     })
 
+# ---------- 随机漫游（v7.10.0）----------
+# 公开只读：从「前台可见」文章里等概率抽一篇，只回 slug/title（不泄漏隐私/定时/回收站文章）。
+# no-store 必须带：GET 若被边缘缓存，随机漫游会永远返回同一篇。
+@api_bp.route("/random")
+def random_post():
+    if not rate_limit(client_key("api_random"), limit=60, window=60):
+        return jsonify({"error": "请求过于频繁，请稍后再试"}), 429
+    p = visible_posts_query().order_by(db.func.random()).first()
+    if p is None:
+        resp = jsonify({"error": "no_posts"})
+        resp.status_code = 404
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    resp = jsonify({"slug": p.slug, "title": p.title})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # ---------- 文章详情（含渲染后的 HTML 与评论）----------
 @api_bp.route("/post/<slug>")
 def post_detail(slug):
@@ -85,6 +103,8 @@ def post_detail(slug):
         idx = next((i for i, x in enumerate(s_posts) if x.id == p.id), -1)
         data["series"] = {
             "slug": p.series.slug, "name": p.series.name,
+            "index": idx + 1 if idx >= 0 else 0,
+            "total": len(s_posts),
             "prev": {"slug": s_posts[idx - 1].slug, "title": s_posts[idx - 1].title}
                     if idx > 0 else None,
             "next": {"slug": s_posts[idx + 1].slug, "title": s_posts[idx + 1].title}

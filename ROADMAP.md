@@ -2,12 +2,12 @@
 
 > 本文档 = **功能地图（已做）+ 待办（不做放一块）**，简单描述。
 > 历史版本迭代明细、v3.25.x 详细决策 / 取证日志见 `docs/archive/ROADMAP_archive.md`；权威版本史见 `CHANGELOG.md`。
-> 当前线上：**v7.9.0（Flask 线，v4.0→v7.9.0 连续版本）**。
+> 当前线上：**v7.10.0（Flask 线，v4.0→v7.10.0 连续版本）**。
 > 代码 / 文档里出现的旧章节编号（`ROADMAP §5.2`、`§5.9` 等）→ 见文末「旧章节索引」。
 
 ## 一、当前状态
 
-- 线上 **v7.9.0**：Flask 后端 + Vue SPA 前台 + Flask/Jinja2 后台，SQLite（WAL）。
+- 线上 **v7.10.0**：Flask 后端 + Vue SPA 前台 + Flask/Jinja2 后台，SQLite（WAL）。
 - 已启用：`content_migrate` 插件（WordPress WXR / Typecho SQL / **Typecho SQLite .db** 只读迁移）；主题包（内置「章回」「梦屿」）+ 主题工坊 + 主题市场 + 外观回滚；主题中心 v7.6.0 重做（站点形象：头像 `site_logo` / 昵称 / 简介 + 换主题统一卡片 + 高级设置折叠）；前台 `/docs` 接口手册（消费结构化 `/api/docs`）；生态页实时统计 + 后台生态管理；读者在场感第一层（全本地、零上报）；主动互动闭环（回复通知 / 点赞与表情服务端去重 / 收藏稍后读 / 分享积分 / 读者榜）；微动态兼容层已移除（v7.5.0 删 7 条接口 + 后台页 + 两张空表）。
 - 架构决策：**维持 Flask 栈**（SQLite 上 async 负收益，仅 Postgres + asyncpg 才有收益）；**v4 FastAPI 异步栈实验分支已废弃**，不接管线上。
 
@@ -120,12 +120,12 @@
 - **v7.3 之后的候选（按「不打扰 / 本地优先 / 原位轻量 / 可回退」排序）**：
   RUM 最小采样（LCP/INP/CLS p75，采样率 5–10% 可配、尊重 DNT、`sendBeacon` 上报；
   新增 `/api/rum` 要同步 `API.md` 与文档页接口总数，隐私边界先定）；稍后读（纯本地存储）；
-  系列「第 N/M 篇」+ 本地已读进度；
-  随机漫游入口；文末轻互动（一题投票 / emoji，需 IP+客户端限流、达阈值才显示比例）；
+  系列「本地已读进度」（篇号 v7.10.0 已做）；
+  随机漫游入口（v7.10.0 已做）；文末轻互动（一题投票 / emoji，需 IP+客户端限流、达阈值才显示比例）；
   爬虫抓取概览（只展示 `VisitLog` 真实数据）；
   语义相关推荐（embedding 仅后台离线生成，**不得进同步请求路径**，失败回退现有推荐）。
   先看 v7.2 读者在场感的真实数据 2–4 周，再谈阈值调整与新功能。
-  （已落地移出本列表：评论被回复提醒 / 铃铛角标 v7.4.0；稍后读→收藏 `/favorites` v7.4.0；文章「更新于」+ 更新说明 v7.9.0。）
+  （已落地移出本列表：评论被回复提醒 / 铃铛角标 v7.4.0；稍后读→收藏 `/favorites` v7.4.0；文章「更新于」+ 更新说明 v7.9.0；系列篇号 + 随机漫游 v7.10.0。）
 - **Pillow CVE-2026-137940**：CI 的 `pip-audit` 暂带 `--ignore-vuln`（Pillow 13.0.0 是 last_affected、
   PyPI 尚无修复版；本站未用 `ImageMath`，仅 open/resize/ImageDraw/ImageFont）。修复版发布后抬高
   `myblog/requirements.txt` 的 `Pillow>=` 下限并删掉该参数与注释。
@@ -194,4 +194,5 @@
 - v7.7.0：去框线（语义边缘/阴影令牌 + 裸 hex 边框清零）、梦屿三栏 minmax 化、svh 视口单位、后台 data-label 自动补齐、上传路由升 @admin_required、友链出站校验、限流体检与告警、权限策略响应头、OG 字体移出静态目录。
 - v7.7.2：后台去框线补漏（admin.css 正文末段收口 + base.html 移动端行卡片去描边）、站点设置 slug 预览路由修正、CSP Report-Only 观察期开关（默认关）与内联脚本/事件处理器盘点。
 - v7.8.0：严格 CSP 落地（S-2）——42 个模板内联脚本/on* 全量迁出到 static 外部脚本与 data-* 委托；`script-src` 去 `unsafe-inline` 改 `self+nonce`；footer_html 内联脚本自动补 nonce；前台 index.html 防闪烁改外链。
+- v7.10.0：系列「第 N/M 篇」（`series.index/total`）+ 随机漫游（`GET /api/random` + `/random` 入口，`no-store`）；后台侧栏抽屉菜单排版放大（`admin-ui.css` 菜单 15px / 44px 触控 / 抽屉 300px）。
 - v7.9.0：footer_html bleach 白名单清洗（保留 `<script>`，三处出口接入）；文章「更新于」+ 更新说明（`Post.update_note` 新列 + `updated_at` 不再被阅读量刷新 + 迁移 `a9c4e7b1d2f3`）；统计与年报合并单页（删 `AnnualView.vue`，`/annual` 重定向 `/stats`）；公开统计脱敏（去内部指标、属地省级/国家、热搜词过滤、来源只回 origin、geo 省聚合修复）。后台视觉重做（新增 `admin-ui.css` 现代中性覆盖层：按钮去胶囊改 8px 圆角、卡片去 22px 大圆角与渐变、统计页渐变清零、仪表盘重写为数据卡 + 线性 SVG 图标、侧栏 emoji 单色化）。

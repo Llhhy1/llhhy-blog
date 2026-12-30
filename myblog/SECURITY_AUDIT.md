@@ -1005,6 +1005,14 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R200 · v7.10.0（系列篇号 + 随机漫游 + 后台抽屉排版）安全审查
+
+> 1. **新接口 `GET /api/random`**：公开只读、无任何用户输入；查询走 `visible_posts_query()`（已发布 + 非定时未到 + 非回收站 + 非隐私），不泄漏草稿/隐私文章的存在与标题；仅返回 `slug` / `title`；接入 `rate_limit` 60 次/60 秒（`client_key`）；响应带 `Cache-Control: no-store` 防边缘缓存固定结果；无 SQL 拼接（`db.func.random()` 由 ORM 生成）；无 CSRF 面（GET 只读）。
+> 2. **系列 `index`/`total`**：复用同一 `visible_posts_query()` 结果集计算，隐私/草稿/回收站/定时文章不计入篇数，不泄漏存在性。
+> 3. **前端 `/random`**：`router.replace` 到已有文章路由，slug 经 `encodeURIComponent`；无 `v-html`、无内联脚本（CSP 维持 `'self' + nonce`）；中英文词典补齐，toast 为纯文本 `textContent`。
+> 4. **后台 `admin-ui.css`**：纯 CSS 排版调整（菜单字号/间距/触控高度 + ≤1100px 抽屉段），无新脚本、无新依赖、无迁移、未改模板/CSRF/权限/CSP。
+> 结论：无新增安全暴露面，通过。
+
 ## R199 · v7.9.0（公开统计脱敏 + footer_html 白名单清洗 + 更新标记迁移）安全审查
 
 > 后台视觉重做（`admin-ui.css` 覆盖层 + 仪表盘模板重写）：纯静态样式与 Jinja 模板变更，无新脚本文件、无新接口、无新依赖；仪表盘内联 SVG 为 `aria-hidden` 装饰图标，表单/CSRF/`data-confirm` 全部保留。

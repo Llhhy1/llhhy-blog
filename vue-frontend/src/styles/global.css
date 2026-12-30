@@ -1195,6 +1195,8 @@ html:root[data-layout="dream"] .dream-col-left { display: block; }
  font-size: var(--type-meta, 14px); color: var(--nav-fg); }
 [data-theme="dark"] .series-name {
  color: #c7ccd1; }
+.series-progress {
+ margin-left: 8px; color: var(--text-muted, #8a8f98); font-size: var(--type-xs, 12px); white-space: nowrap; }
 .series-prev-next {
  display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
 .series-link {

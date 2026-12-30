@@ -10,6 +10,8 @@ const routes = [
   // v7.9.0：年度回顾已并入 /stats 单页（原 /annual 独立页删除），旧链接重定向保留可达
   { path: "/annual", redirect: "/stats" },
   { path: "/stats", name: "stats", component: () => import("./views/StatsView.vue") },
+  // v7.10.0 随机漫游：拉 /api/random 后 replace 到文章页（不在历史里留中间态）
+  { path: "/random", name: "random", component: () => import("./views/RandomView.vue") },
   { path: "/about", name: "about", component: () => import("./views/AboutView.vue") },
   { path: "/ecosystem", name: "ecosystem", component: () => import("./views/EcosystemView.vue") },
   { path: "/gallery", name: "gallery", component: () => import("./views/GalleryView.vue") },

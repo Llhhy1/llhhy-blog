@@ -15,6 +15,7 @@
       <router-link to="/" @click="drawerOpen = false"><span class="nav-emoji">🏠</span>{{ t('home') }}</router-link>
       <router-link to="/archive" @click="drawerOpen = false"><span class="nav-emoji">🗂️</span>{{ t('archive') }}</router-link>
       <router-link to="/stats" @click="drawerOpen = false"><span class="nav-emoji">📊</span>{{ t('stats') }}</router-link>
+      <router-link to="/random" @click="drawerOpen = false"><span class="nav-emoji">🎲</span>{{ t('random') }}</router-link>
       <router-link to="/about" @click="drawerOpen = false"><span class="nav-emoji">ℹ️</span>{{ t('about') }}</router-link>
       <router-link to="/ecosystem" @click="drawerOpen = false"><span class="nav-emoji">🌐</span>{{ t('ecosystem') }}</router-link>
       <router-link to="/gallery" @click="drawerOpen = false"><span class="nav-emoji">🖼️</span>{{ t('gallery') }}</router-link>
@@ -85,6 +86,7 @@
           <button type="button" class="site-toolbox-toggle" aria-haspopup="true" :aria-expanded="moreOpen" @click="openMore"><span class="nav-emoji">⋯</span>{{ t('more') }} <span class="toolbox-caret">▾</span></button>
           <div v-if="moreOpen" class="toolbox-menu">
             <router-link to="/series" class="more-link" @click="closeMore"><span class="nav-emoji">📚</span>{{ t('series') }}</router-link>
+            <router-link to="/random" class="more-link" @click="closeMore"><span class="nav-emoji">🎲</span>{{ t('random') }}</router-link>
             <router-link to="/docs" class="more-link" @click="closeMore"><span class="nav-emoji">📖</span>{{ t('docs') }}</router-link>
             <router-link to="/about" class="more-link" @click="closeMore"><span class="nav-emoji">ℹ️</span>{{ t('about') }}</router-link>
             <router-link to="/ecosystem" class="more-link" @click="closeMore"><span class="nav-emoji">🌐</span>{{ t('ecosystem') }}</router-link>
@@ -252,7 +254,7 @@ const CRUMB_LABELS = {
   ecosystem: "生态", gallery: "相册", links: "友链", square: "博客圈",
   social: "社交", series: "系列", tags: "标签", docs: "文档",
   guestbook: "留言", search: "搜索", post: "文章", login: "登录",
-  register: "注册", hot: "热门", album: "相册",
+  register: "注册", hot: "热门", album: "相册", random: "随机漫游",
 };
 // 只取栏目级路径：/post/<slug> 与 /series/<slug> 停在「文章 / 系列」，
 // 不把长 slug 塞进面包屑，也不依赖文章标题数据、不发额外请求。

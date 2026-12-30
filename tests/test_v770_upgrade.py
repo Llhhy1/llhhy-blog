@@ -49,6 +49,7 @@ def test_去框线样式段存在且不带禁止项():
     assert "box-shadow: var(--shadow-card)" in seg
     assert "border-bottom: 1px solid var(--edge-hairline)" in seg
     assert "background: var(--surface-2)" in seg
+    assert ':root[data-layout="dream"] .dream-card' in seg, "梦屿卡片需带前缀回写去框线"
     assert "@media" not in seg and "!important" not in seg
     admin = _read(STATIC / "admin.css")
     assert "v7.7.0 后台去框线" in admin and "v7.7.0 ADMIN DE-FRAME END" in admin

@@ -1,6 +1,6 @@
 # llhhy-blog API 文档
 
-> 版本：**v7.7.0**（2026-12-30 同步：去框线 + 响应式修正 + 安全加固 —— 无接口路径/字段变更；上传路由权限收紧为 @admin_required、友链申请增加出站 SSRF 校验、响应头新增 Permissions-Policy、自定义 CSS 拒绝 @import/expression()/javascript:）
+> 版本：**v7.7.1**（2026-12-30 同步：梦屿主题下卡片去框线前缀回写；旧接口说明：去框线 + 响应式修正 + 安全加固 —— 无接口路径/字段变更；上传路由权限收紧为 @admin_required、友链申请增加出站 SSRF 校验、响应头新增 Permissions-Policy、自定义 CSS 拒绝 @import/expression()/javascript:）
 >
 > 本文档描述 llhhy-blog 的全部 JSON 接口（`/api/*`，共 **173 条**）与后台页面调用的
 > JSON 接口（`/admin/*`，共 **17 条**）。前端（`vue-frontend/src/lib/api.js`）与本站页面

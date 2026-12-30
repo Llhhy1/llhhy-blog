@@ -3016,4 +3016,14 @@ textarea:focus,
   padding-top: 8px;
   padding-bottom: 8px;
 }
+/* 梦屿主题：主题规则特异性高于裸类，这里用同等祖先前缀回写「去框线」 */
+:root[data-layout="dream"] .post-card,
+:root[data-layout="dream"] .post-detail,
+:root[data-layout="dream"] .widget,
+:root[data-layout="dream"] .comments,
+:root[data-layout="dream"] .related-box,
+:root[data-layout="dream"] .dream-card,
+:root[data-layout="dream"] .sidebar .widget {
+  border-color: var(--edge-card);
+}
 /* ==== v7.7.0 DE-FRAME END ================================================== */

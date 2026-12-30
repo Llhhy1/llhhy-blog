@@ -1033,6 +1033,8 @@ sha256sum /tmp/og.png /www/wwwroot/你的站点根/og-default.png
 >   自带 Bearer 鉴权、非会话）。若你的 MCP 客户端此前一直在报 403，升级后即恢复。
 > - 全量报告：`docs/audit/2026-10-07-full-audit-report.md`。
 
+> **v7.7.1 升级要点（梦屿卡片去框线修复）**：**仅前端 `global.css` + 版本号**，重建后端随包（后端无逻辑改动）。上线核验：`/api/health` 7.7.1；真实浏览器梦屿首页 `.post-card` 的 computed `borderTopColor` 为 `rgba(0, 0, 0, 0)`（透明）且保留阴影；无迁移/无新依赖。
+
 > **v7.7.0 升级要点（去框线 + 响应式修正 + 安全加固）**：**前后端都改了 → 必须重建前端**。① 前端：`HomeView/DocsView/AlbumView/PostView/App.vue` 与 `global.css`/`look.css`/`tokens.css` 改动，重建后入口变为 `index-BAKeZvYI.js` / `index-MVXEZO1G.css`；② 后端：`admin/media.py`（5 个上传路由改 `@admin_required`）、`api/site.py` + `admin/friends.py`（友链出站校验）、`admin/settings.py`（自定义 CSS 过滤）、`app.py`/`diagnostics.py`（限流体检+告警）、`security.py`（Permissions-Policy）、`og_image.py`、`assets/fonts/wqy-microhei.ttc` 新路径、`migrate_visit_log_*.py`；③ **⚠️ 字体搬家**：`update.sh` 不删旧文件，线上 `/www/wwwroot/myblog/static/fonts/wqy-microhei.ttc` 仍在（从此不可通过 URL 下载需手工 `rm` 旧文件，或由 Nginx 挡住）；新路径 `assets/fonts/` 随包生效；④ **无迁移（head 仍 `f3b8d1c6a2e4`、表数 45）、无新依赖、`gunicorn_conf.py` 未动**；⑤ 核验：`/api/health` 7.7.0；`curl -I https://<域名>/static/fonts/wqy-microhei.ttc` 404；`curl -sI https://<域名>/ | grep -i permissions-policy`；未登录 `POST /admin/upload` 仍 403/302 且普通作者不行；`/admin/upload` 仅管理员；`/api/health` 等正常；首页/文章页明暗主题无白线、手机端无横向溢出。
 
 > **v7.6.1 升级要点（梦屿首页名片头像跟随站点头像）**：**纯前端改动 → 必须重建前端**（`HomeView.vue` 梦屿名片 `.dream-avatar` 在 `site_logo` 有值时显示头像图片、无值时仍首字；`global.css` 末尾新增 v7.6.1 段；入口 chunk hash 已变为 `index-_0EOrlp1.js` / `index-BGj9UYjf.css`，`HomeView` 为 `HomeView-6_CaohZr.js`）。后端仅 `config.py` 版本号变化，随 `update.sh` 覆盖；**无新依赖、无迁移（head 仍 `f3b8d1c6a2e4`、表数 45）、`gunicorn_conf.py` 未动**。上线核验：`/api/health` 7.6.1；前端入口 hash 为新值；已设头像时首页梦屿名片圆形头像为图片（不再是站名首字）、清除头像后回到首字。

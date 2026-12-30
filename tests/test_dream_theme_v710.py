@@ -240,7 +240,7 @@ def test_三栏折叠挂在既有断点且选择器特异性更高():
     assert 'html:root[data-layout="dream"] .dream-col-left { display: block; }' in css
     # 三条基础外观必须落在最后一个 820 块之后（文件尾部新增段）
     seg = _code()
-    assert "grid-template-columns: 236px minmax(0, 1fr) 292px" in seg
+    assert "grid-template-columns: minmax(200px, 236px) minmax(0, 1fr) minmax(240px, 292px)" in seg
 
 
 def test_非首页保留外框留白不被全局清零():

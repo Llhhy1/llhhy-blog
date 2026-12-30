@@ -37,6 +37,11 @@ def find_db():
     return None
 
 
+_ALLOWED_DDL = frozenset({
+    ("referrer", "VARCHAR(300) DEFAULT ''"),
+})
+
+
 def migrate(db_path):
     cols = {
         "referrer": "VARCHAR(300) DEFAULT ''",
@@ -48,6 +53,8 @@ def migrate(db_path):
         if col in existing:
             print(f"  skip {col} (already exists)")  # noqa: T201  命令行脚本：print 就是它对外输出的方式
             continue
+        assert (col, ddl) in _ALLOWED_DDL, "DDL 不在白名单内：%r" % ((col, ddl),)
+        # v7.7.0（S-7）：表名/列名/类型来自本文件常量白名单，不接任何外部输入
         cur.execute(f"ALTER TABLE visit_log ADD COLUMN {col} {ddl}")
         print(f"  added {col}")  # noqa: T201  命令行脚本：print 就是它对外输出的方式
     conn.commit()

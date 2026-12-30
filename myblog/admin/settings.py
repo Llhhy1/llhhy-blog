@@ -179,6 +179,10 @@ def settings():
                 if re.search(r"(?i)</", raw):
                     flash("自定义 CSS 不能包含 </（会破坏页面结构），已保留原值。", "error")
                     continue
+                # v7.7.0（S-6）：拒绝外部资源与脚本式 CSS 注入面
+                if re.search(r"(?i)@import|expression\s*\(|javascript\s*:", raw):
+                    flash("自定义 CSS 不能包含 @import / expression() / javascript:，已保留原值。", "error")
+                    continue
                 val = raw
             elif f == "footer_html":
                 # v5.4.5 自定义页脚代码：**只限量，不清洗**。这段值的用途就是原样输出

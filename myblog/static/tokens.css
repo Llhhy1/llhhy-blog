@@ -129,6 +129,18 @@
 
   --ui-title: 32px;            /* 大标题 */
   --ui-tracking: -0.02em;      /* 大字号收紧字距（西文观感） */
+  /* v7.7.0 语义边缘与阴影层（去框线改造）：取代「所有地方共用 --border」 */
+  --edge-card: transparent;
+  --edge-field: transparent;
+  --edge-field-on: var(--accent);
+  --edge-hairline: var(--ui-hairline);
+  --edge-strong: var(--border-strong);
+  --edge-warn: #ffe7ba;
+  --edge-info: #c6dafc;
+  --edge-danger: #f5c6c6;
+  --edge-success: #bfe6cd;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 20px rgba(16, 24, 40, .05);
+  --shadow-pop: 0 8px 32px rgba(16, 24, 40, .12);
 }
 
 [data-theme="dark"] {
@@ -167,4 +179,12 @@
   --ui-fill-strong: rgba(120, 120, 128, .36);
   --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, .30), 0 8px 24px rgba(0, 0, 0, .34);
   --ui-shadow-lift: 0 2px 8px rgba(0, 0, 0, .34), 0 16px 40px rgba(0, 0, 0, .46);
+
+  /* v7.7.0 语义边缘与阴影层（暗色） */
+  --edge-warn: #8a6d1a;
+  --edge-info: #4f6fa8;
+  --edge-danger: #5c3535;
+  --edge-success: #2c4836;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .34), 0 8px 24px rgba(0, 0, 0, .30);
+  --shadow-pop: 0 10px 40px rgba(0, 0, 0, .50);
 }

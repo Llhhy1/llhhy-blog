@@ -10,6 +10,43 @@
 > v4.8.4 ~ v4.13.1 → `docs/archive/CHANGELOG_v4.8.4-v4.13.1.md`（v7.3.0 因体积守卫触发，主文件 202,476 B / 上限 204,800 B，仅余 2.3 KB）。
 > 本文件从 **v4.14.0** 起。**归档不是删除** —— 查旧版本变更细节时去上述文件。
 
+## v7.7.0（2026-12-30 · 去框线改造 + 响应式修正 + 安全加固）
+
+来源：站主按外部《博客改造方案：去框线 · 响应式骨架 · 安全加固》要求实施；本轮落地其中的去框线/A-1~A-6、B-3/B-4/B-6、C 安全项（S-1/S-3~S-8）与 D-3；结构性重构项（断点重编号/@layer/CSS 拆层、CSP 去 unsafe-inline、文档拆分、hljs 子集）因与仓库既有守卫/运行前提冲突未随本版改动，详见文末「未纳入本版」。
+
+### 去框线（A-1~A-6）
+- `tokens.css`（前后端两份同步）新增语义边缘与阴影令牌：`--edge-card` / `--edge-field` / `--edge-field-on` / `--edge-hairline` / `--edge-strong` / `--edge-warn|info|danger|success` / `--shadow-card` / `--shadow-pop`（亮/暗两套）
+- **硬编码 hex 边框清零**：5 个 CSS 文件里 border 声明中的裸 hex 全部归一为 token（`var()` 兜底值保留），脚本校验残留 0
+- 前台/后台各追加「v7.7.0 去框线」样式段：卡片去描边 + `--shadow-card` 分层；表格去网格只留横向发丝线；输入框填充式、聚焦描边；列表分隔线降级；浮层保留边线 + `--shadow-pop`；不新增断点/不加权
+- 保留 `<dialog>`/弹窗/分享面板边界与 `:focus-visible` 焦点环
+
+### 响应式修正
+- `global.css` 梦屿三栏 `grid-template-columns` 改为 `minmax(200px,236px) minmax(0,1fr) minmax(240px,292px)`；梦屿 `.sidebar` 不再写死 `width: 292px`（改 `width:100%; min-width:0`）
+- 视口单位：`DocsView.vue`(3) / `AlbumView.vue`(2) / `PostView.vue`(1) / `_error_base.html`(1) 的 `vh` 全部改为 `svh`/`dvh`
+- 后台 `base.html` 末尾新增脚本：为所有 `.admin-table` 的 `<td>` 自动补 `data-label`（取同列 `<th>` 文本），手机卡片化不再依赖模板手写
+
+### 安全加固（C）
+- **S-1**：`/admin/upload` 与 4 个分块上传路由 `@login_required` → `@admin_required`
+- **S-3**：友链申请（`/api/link-apply`）与后台审核通过两处都调用 `outbound.check_public_url()`（DNS 解析 + 拒内网/回环/链路本地/保留地址），防 SSRF
+- **S-4**：新增体检维度 `ratelimit`（未配 `REDIS_URL` 且非测试/调试时报黄）；`create_app` 启动日志显式告警
+- **S-6**：自定义 CSS 保存时额外拒绝 `@import` / `expression()` / `javascript:`（`footer_html` 保留原样输出属超管信任边界，未改）
+- **S-7**：`migrate_visit_log_*.py` 的 DDL 改用 `_ALLOWED_DDL` 白名单断言
+- **S-8**：响应头新增 `Permissions-Policy: geolocation=(), microphone=(), camera=()`
+- 说明：S-5 魔数校验早已存在（`media_service.validate_magic`，v4.x 起），未重复改；S-2（CSP 去 `unsafe-inline`）需 Report-Only 观察与 30+ 模板内联脚本改造，未纳入本版
+
+### D-3 字体移出公开静态目录
+- `wqy-microhei.ttc` 由 `myblog/static/fonts/` 移至 `myblog/assets/fonts/`（OG 分享卡仍正常，`og_image._FONT_DIR` 优先取新路径）；更新 `FONTS.md` 与 `deploy_guide.md` 引用
+
+### 未纳入本版（与既有架构守卫冲突或需运维前提）
+- B-1/B-2 断点重编号（767/1100）+ `@layer` + D-2 CSS 拆层：与 `main.js` 三行 import 断言、断点棘轮白名单（640/980）、梦屿前缀守卫冲突，且 `@layer` 与现行层级组合会改变主题覆盖语义，需单独立项
+- S-2 CSP 去 `script-src 'unsafe-inline'`：须先 Report-Only 收集 3~7 天
+- S-4 强制 Redis：线上尚未安装 Redis，先以体检报黄 + 启动告警落地
+- D-4 hljs 子集、D-5 文档拆分、视觉回归 CI 基线
+
+### 验证
+- 新增 `tests/test_v770_upgrade.py`（12 条）；`tests/test_dream_theme_v710.py` 同步新 grid 断言
+- 全量 pytest 结果见下；前端重建入口 `index-BAKeZvYI.js` / `index-MVXEZO1G.css`
+
 ## v7.6.1（2026-12-29 · 梦屿首页名片头像跟随站点头像）
 
 来源：站主反馈截图——已上传站点头像（顶栏已生效），但梦屿首页正中站点名片里的圆形头像仍显示站名首字「小」，无从修改。核实：`HomeView.vue` 的 `.dream-avatar` 只渲染 `dreamAvatar`（站名首字），未接 `site_logo`；v7.6.0 的站点头像只接到了顶栏与手机抽屉。

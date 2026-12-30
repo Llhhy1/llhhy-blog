@@ -407,5 +407,30 @@
     window.addEventListener('pagehide', function () { try { es.close(); } catch (e) { /* ignore */ } });
   })();
   </script>
+  <script>
+    /* v7.7.0：为所有 .admin-table 的单元格自动补 data-label（取同列 <th> 文本）。
+       手机端卡片化依赖 td[data-label]::before 显示字段名，无需逐模板手写。 */
+    (function () {
+      function stamp() {
+        var tables = document.querySelectorAll('table.admin-table');
+        Array.prototype.forEach.call(tables, function (tb) {
+          var ths = tb.querySelectorAll('thead th');
+          if (!ths.length) return;
+          var labels = [];
+          Array.prototype.forEach.call(ths, function (th) {
+            labels.push((th.textContent || '').replace(/\s+/g, ' ').trim());
+          });
+          Array.prototype.forEach.call(tb.querySelectorAll('tbody tr'), function (tr) {
+            var cells = tr.querySelectorAll('td');
+            Array.prototype.forEach.call(cells, function (td, i) {
+              if (!td.hasAttribute('data-label') && labels[i]) td.setAttribute('data-label', labels[i]);
+            });
+          });
+        });
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', stamp);
+      else stamp();
+    })();
+  </script>
 </body>
 </html>

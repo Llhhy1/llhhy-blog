@@ -108,7 +108,7 @@ button:hover, .btn:hover { background: color-mix(in srgb, var(--accent), #000 15
 
 /* 友链页 */
 .friend-links { list-style: none; background: var(--surface, #fff); border: 1px solid var(--border, #eee); border-radius: 10px; padding: 8px 22px; }
-.friend-links li { padding: 12px 0; border-bottom: 1px solid #f3f3f3; }
+.friend-links li { padding: 12px 0; border-bottom: 1px solid var(--edge-hairline, #f3f3f3); }
 .friend-links a { color: var(--accent); text-decoration: none; font-weight: 600; }
 .friend-links .desc { color: var(--text-faint, #888); font-size: var(--type-sm, 13px); }
 
@@ -149,7 +149,7 @@ button:hover, .btn:hover { background: color-mix(in srgb, var(--accent), #000 15
 [data-theme="dark"] .logo,
 [data-theme="dark"] .site-header nav a { color: var(--text, #e6e8eb); }
 [data-theme="dark"] .site-header nav a:hover { color: #7cb0ff; }
-[data-theme="dark"] .theme-toggle { border-color: #3a3f47; color: var(--text-muted, #cfd3d8); }
+[data-theme="dark"] .theme-toggle { border-color: var(--border-strong, #3a3f47); color: var(--text-muted, #cfd3d8); }
 [data-theme="dark"] .theme-toggle:hover { background: var(--surface-3, #2a2e35) !important; }
 [data-theme="dark"] .widget,
 [data-theme="dark"] .post-card,
@@ -178,7 +178,7 @@ button:hover, .btn:hover { background: color-mix(in srgb, var(--accent), #000 15
 [data-theme="dark"] .tag-cloud .tag { background: var(--surface-2, #2a3140); color: var(--info, #8ab4ff); }
 [data-theme="dark"] .post-body h2,
 [data-theme="dark"] .post-body h3 { color: var(--text, #eef0f2); }
-[data-theme="dark"] .post-body blockquote { border-left-color: #7cb0ff; color: var(--text-muted, #aeb4ba); }
+[data-theme="dark"] .post-body blockquote { border-left-color: var(--edge-info, #7cb0ff); color: var(--text-muted, #aeb4ba); }
 [data-theme="dark"] .post-body code { background: var(--surface-3, #2a2e35); }
 [data-theme="dark"] .post-body th,
 [data-theme="dark"] .post-body td { border-color: var(--border-strong, #333842); }
@@ -285,8 +285,8 @@ button:hover, .btn:hover { background: color-mix(in srgb, var(--accent), #000 15
 [data-theme="dark"] .user-add-form { background: var(--surface, #1d2025); border-color: var(--surface-3, #2a2e35); }
 
 .role-tag { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: var(--type-xs, 12px); }
-.role-super { background: #fdeaea; color: #c62828; border: 1px solid #f5c6c6; }
-[data-theme="dark"] .role-super { background: #3a2222; color: #ff8a80; border-color: #5c3535; }
+.role-super { background: #fdeaea; color: #c62828; border: 1px solid var(--edge-danger, #f5c6c6); }
+[data-theme="dark"] .role-super { background: #3a2222; color: #ff8a80; border-color: var(--edge-danger, #5c3535); }
 
 .link-btn { background: none; color: var(--accent); padding: 0; font-size: var(--type-sm, 13px); }
 .link-btn:hover { text-decoration: underline; background: none; }

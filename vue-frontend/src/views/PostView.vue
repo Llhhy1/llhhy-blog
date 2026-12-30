@@ -695,7 +695,7 @@ watch(() => route.params.slug, () => {
 }
 @keyframes lb-fade { from { opacity: 0; } to { opacity: 1; } }
 .lb-img {
-  max-width: 92vw; max-height: 88vh; border-radius: 10px;
+  max-width: 92vw; max-height: 88dvh; border-radius: 10px;
   box-shadow: 0 20px 60px rgba(0,0,0,.5);
   animation: lb-pop .24s cubic-bezier(.2,.8,.2,1);
 }

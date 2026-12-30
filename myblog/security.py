@@ -62,6 +62,8 @@ def security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    # v7.7.0（S-8）：显式关闭不需要的敏感能力（定位/麦克风/摄像头）
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
     # CSP：default-src 'self'；script/style 允许内联（后台模板 + Vue 产物 + v5.4.5 起
     # footer_html 超管自定义脚本，故 unsafe-inline 必须保留）；img/connect/media 放宽；
     # 不允许 frame 嵌套（配合 X-Frame-Options）；font 同源。

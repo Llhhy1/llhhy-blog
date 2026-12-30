@@ -216,6 +216,12 @@ def link_apply():
     import re as _re
     if not _re.match(r"^https?://[^\s]+$", url):
         return jsonify({"error": "链接格式不正确（需以 http:// 或 https:// 开头）"}), 400
+    # v7.7.0（S-3）：不只校验格式 —— 解析主机并拒绝内网/回环/链路本地/保留地址，
+    # 防友链 RSS 被填成云元数据或内网管理入口被后台聚合器抓取（SSRF）。
+    from outbound import check_public_url
+    ok_url, why = check_public_url(url)
+    if not ok_url:
+        return jsonify({"error": "链接地址不可用：%s" % why}), 400
     # 同一 URL 未处理的申请不重复接收
     dup = LinkApplication.query.filter_by(url=url, status="pending").first()
     if dup:

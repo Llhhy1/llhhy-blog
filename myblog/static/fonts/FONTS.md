@@ -1,11 +1,11 @@
 # 打包字体说明
 
-本目录存放**随仓库分发**的两套 CJK 字体，用途互不重叠：
+本目录存放**随仓库分发**的 CJK 字体与说明文档，用途互不重叠：
 
-| 文件 | 用途 | 许可 |
-| --- | --- | --- |
-| `wqy-microhei.ttc` | `myblog/og_image.py` 生成分享卡（PIL 画字 → 二进制嵌图） | GPL v2 + 字体嵌入例外 |
-| `llhhy-serif-sc.woff2` | 浏览器前台正文衬线（v5.9.0 起） | SIL OFL 1.1 |
+| 文件 | 位置 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| `wqy-microhei.ttc` | `myblog/assets/fonts/`（v7.7.0 起移出公开静态目录，避免被直接下载） | `myblog/og_image.py` 生成分享卡（PIL 画字 → 二进制嵌图） | GPL v2 + 字体嵌入例外 |
+| `llhhy-serif-sc.woff2` | 本目录（`static/fonts/`） | 浏览器前台正文衬线（v5.9.0 起） | SIL OFL 1.1 |
 
 下半部分说明前台子集字体；文泉驿那份的历史坑见下节。
 

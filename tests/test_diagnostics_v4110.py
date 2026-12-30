@@ -93,7 +93,7 @@ def test_score_drops_below_100_when_a_dimension_warns(app):
 # ---------------------------------------------------------------------------
 # 2. 新增 checkers 的约定结构
 # ---------------------------------------------------------------------------
-NEW_CHECKS = ["plugins", "search_index", "scheduler", "outbound",
+NEW_CHECKS = ["plugins", "search_index", "scheduler", "outbound", "ratelimit",
               "content_quality", "disk", "mcp"]
 
 

@@ -1005,6 +1005,19 @@ MIME 混淆，缺少 CSP 不产生可利用的差异。
 - `_TOKEN_KIND` 白名单与 `_BASE_LIGHT` 的键集必须同步（已有 `test_base_light_matches_token_files` 钉住）；新增 token 忘记登记类别会被自家校验挡掉。
 - 档 2（主题商店 / 用户上传主题包）之前必须先有主题包来源限制，否则白名单只是把「注入」换成「任意值」。
 
+## R196 · v7.7.0（去框线 + 响应式修正 + 安全加固）
+
+| 项 | 处置 |
+|---|---|
+| S-1 上传权限 | `/admin/upload`、`/admin/upload/chunk/{init,part,complete,abort}` 改 `@admin_required`；普通作者不再可写图床 |
+| S-3 友链 SSRF | `/api/link-apply` 与后台审核通过均走 `outbound.check_public_url()`（DNS 解析后拒非公网 IP）；`feed_agg` 既有 outbound 防线不变 |
+| S-4 限流 | 新增体检维度 `ratelimit`（未配 `REDIS_URL` 且生产模式报黄），启动日志显式告警；线上尚未接 Redis，未强制拒绝启动 |
+| S-5 上传魔数 | 已存在（`media_service.validate_magic`，单图与分块合并均校验），本轮确认未回归 |
+| S-6 自定义 CSS | 保存时拒绝 `@import`/`expression(`/`javascript:`；`footer_html` 维持「超管信任边界原样输出」并在代码注释中标明 |
+| S-7 DDL | `migrate_visit_log_*.py` 增加 `_ALLOWED_DDL` 白名单断言 |
+| S-8 响应头 | 新增 `Permissions-Policy: geolocation=(), microphone=(), camera=()` |
+| 未做 | S-2 CSP 去 `script-src 'unsafe-inline'`（需 Report-Only 观察期 + 内联脚本改造）；footer_html bleach 清洗（产品功能取舍，维持信任边界） |
+
 ## R195 · v7.6.0（主题中心重做 + 站点形象）安全审查
 
 改动面：新增 `themes.safe_logo_url()`、`POST /admin/theme-center/profile`（`admin/theme_center.py`）、`/api/site` 增加 `site_logo`；重写 `templates/admin/theme_center.html`；前台 `App.vue` 顶栏 / 抽屉渲染头像 + `global.css` v7.6.0 段；新增守卫 `tests/test_theme_center_redesign_v760.py`（10 条）。

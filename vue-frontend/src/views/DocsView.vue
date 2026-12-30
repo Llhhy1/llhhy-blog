@@ -927,7 +927,7 @@ onBeforeUnmount(() => {
 .docs-shell {
   display: flex;
   align-items: stretch;
-  min-height: calc(100vh - 170px);
+  min-height: calc(100svh - 170px);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-card, 22px);
@@ -977,7 +977,7 @@ onBeforeUnmount(() => {
 .docs-side-inner {
   position: sticky;
   top: 74px;
-  max-height: calc(100vh - 96px);
+  max-height: calc(100svh - 96px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 18px 12px 16px 16px;
@@ -2023,7 +2023,7 @@ onBeforeUnmount(() => {
 .docs-outline-inner {
   position: sticky;
   top: 74px;
-  max-height: calc(100vh - 96px);
+  max-height: calc(100svh - 96px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 28px 16px 24px 18px;

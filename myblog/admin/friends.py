@@ -103,6 +103,12 @@ def approve_link_application(aid):
     """通过友链申请：写入 FriendLink 列表，标记申请为 approved。"""
     app_row = LinkApplication.query.get_or_404(aid)
     if app_row.status != "approved":
+        # v7.7.0（S-3）：审核通过时二次校验出站地址（申请入队后 DNS 可能被改指向内网）
+        from outbound import check_public_url
+        _ok, _why = check_public_url(app_row.url or "")
+        if not _ok:
+            flash("该友链地址未通过出站安全校验（%s），已跳过通过操作。" % _why, "error")
+            return redirect(url_for("admin.link_applications"))
         # 写入友链表（避免重复：同 URL 已存在则跳过）
         existing = FriendLink.query.filter_by(url=app_row.url).first()
         if not existing:

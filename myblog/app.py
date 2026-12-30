@@ -951,6 +951,11 @@ def create_app(enable_scheduler=True):
     # 迁移模式一律跳过这些副作用：只保留 app + db + Migrate，不动任何业务数据。
     migrate_only = os.environ.get("BLOG_MIGRATE_ONLY") == "1"
 
+    # v7.7.0（S-4）：多 worker 下内存限流按进程隔离，阈值会被放大 worker 数倍
+    if not migrate_only and not app.config.get("TESTING") and not (app.config.get("REDIS_URL") or "").strip():
+        app.logger.warning("限流未启用 Redis（REDIS_URL 为空）：多 worker 下内存计数按进程隔离，"
+                           "登录/验证码/评论限流的实际阈值会被放大；生产环境建议配置 Redis。")
+
     _validate_required_env(app, migrate_only)
     _setup_core(app)
     _register_request_hooks(app)

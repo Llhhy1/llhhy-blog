@@ -77,7 +77,10 @@ def list_templates():
     return [(k, TEMPLATES[k]["name"]) for k in keys]
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_FONT_DIR = os.path.join(_HERE, "static", "fonts")
+# v7.7.0（D-3）：随包字体移出公开静态目录（避免 /static/fonts/wqy-microhei.ttc 被直接下载），
+# 改放 myblog/assets/fonts/；static/fonts/ 仅保留前台浏览器子集与许可文件。
+_ASSET_FONT_DIR = os.path.join(_HERE, "assets", "fonts")
+_FONT_DIR = _ASSET_FONT_DIR if os.path.isdir(_ASSET_FONT_DIR) else os.path.join(_HERE, "static", "fonts")
 _CACHE_DIR = os.path.join(_HERE, "data", "og_cache")
 _CACHE_MAX = 300       # 缓存上限，超出清理最旧的一批
 
@@ -381,7 +384,7 @@ def render_og_image(*, title, desc="", site_name="", accent="",
         # 导致「服务器缺中文字体」表现为「分享卡悄悄变成兜底图」，排查成本极高。
         logger.warning(
             "og_image: 未找到任何可用中文字体，分享卡降级为兜底图"
-            "（字体目录=%s，PIL=%s）。请确认 myblog/static/fonts/ 已随包部署。",
+            "（字体目录=%s，PIL=%s）。请确认 myblog/assets/fonts/ 已随包部署。",
             _FONT_DIR, _PIL_OK,
         )
         return None

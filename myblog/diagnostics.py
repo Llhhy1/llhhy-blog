@@ -1007,6 +1007,38 @@ def check_mcp():
 
 
 # ---------------------------------------------------------------------------
+# 20. 限流后端（v7.7.0 · S-4）
+# ---------------------------------------------------------------------------
+def check_ratelimit():
+    """限流计数是否全局一致（REDIS_URL）。
+
+    未配 Redis 时走进程内内存计数：gunicorn 4 worker 下各算各的，
+    登录爆破 / 验证码 / 评论刷量的实际阈值约被放大 worker 数倍。
+    生产环境未配置时应报黄提示；测试/调试环境不打扰。
+    """
+    items, notes, status = [], [], "ok"
+    try:
+        from flask import current_app
+        configured = bool((current_app.config.get("REDIS_URL") or "").strip())
+        strict = not current_app.config.get("TESTING") and not current_app.debug
+        items.append({
+            "label": "限流计数后端",
+            "value": "Redis 全局计数" if configured else "进程内内存计数",
+            "level": "ok" if configured else ("warn" if strict else "info"),
+        })
+        if not configured and strict:
+            notes.append("未配置 REDIS_URL：多 worker 下内存限流按进程隔离，实际阈值约为配置值的 worker 数倍。"
+                         "生产环境建议配置 Redis（环境变量 REDIS_URL=redis://127.0.0.1:6379/0）。")
+            status = "warn"
+    except Exception as e:  # noqa: BLE001  体检项必须自兜底
+        notes.append(f"限流后端检查异常：{type(e).__name__}: {e}")
+        if status == "ok":
+            status = "warn"
+    return {"key": "ratelimit", "title": "限流后端（Redis）",
+            "status": status, "items": items, "notes": notes}
+
+
+# ---------------------------------------------------------------------------
 # 汇总
 # ---------------------------------------------------------------------------
 CHECKS = [
@@ -1031,6 +1063,7 @@ CHECKS = [
     check_content_quality,
     check_disk,
     check_mcp,
+    check_ratelimit,
 ]
 
 # key → checker（MCP 的 run_check 工具与「只看某一维」都靠它查表）
@@ -1045,6 +1078,7 @@ CHECKS_BY_KEY = {
     "scheduler": check_scheduler, "outbound": check_outbound,
     "content_quality": check_content_quality, "disk": check_disk,
     "mcp": check_mcp,
+    "ratelimit": check_ratelimit,
 }
 
 # 每维权重：error 记 0 分、warn 记半分。用「维度均分」而不是「问题条数」——

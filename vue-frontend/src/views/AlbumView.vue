@@ -488,11 +488,11 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   justify-content: center;
   padding: 28px;
 }
-.lb-body { margin: 0; max-width: min(1200px, 92vw); max-height: 90vh; }
+.lb-body { margin: 0; max-width: min(1200px, 92vw); max-height: 90dvh; }
 .lb-body img {
   display: block;
   max-width: 100%;
-  max-height: 82vh;
+  max-height: 82dvh;
   object-fit: contain;
   border-radius: 8px;
   margin: 0 auto;

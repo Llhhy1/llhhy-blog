@@ -37,7 +37,7 @@ table.cal td.cal-empty{background:var(--surface-2,#fafbfc);}
 .stats-page .bar-bot{background:linear-gradient(90deg,#9f7aea,#667eea);}
 .stats-page .stats-sub{color:var(--text-muted);font-size:var(--type-sm, 13px);margin:0 0 10px;}
 .stats-page .range-switch{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px;}
-.stats-page .range-switch .btn.btn-active{background:#4a5568;color:#fff;border-color:#4a5568;}
+.stats-page .range-switch .btn.btn-active{background:#4a5568;color:#fff;border-color:var(--border-strong, #4a5568);}
 
 /* ===== 访客统计页美化（作用域限定 .stats-page，不影响其他后台页） ===== */
 .stats-page{max-width:1180px;margin:0 auto;}
@@ -59,8 +59,8 @@ table.cal td.cal-empty{background:var(--surface-2,#fafbfc);}
 .stats-page .card-head h3{margin:0;padding:0;border:none;}
 .stats-page .reset-form{margin:0;}
 .stats-page .stats-reset-btn{font-size:var(--type-xs, 12px);padding:4px 12px;border-radius:8px;cursor:pointer;
-  border:1px solid #f0b4b4;color:#d64545;background:#fff5f5;transition:all .15s ease;}
-.stats-page .stats-reset-btn:hover{background:#ffe9e9;border-color:#e89090;}
+  border:1px solid var(--edge-danger, #f0b4b4);color:#d64545;background:#fff5f5;transition:all .15s ease;}
+.stats-page .stats-reset-btn:hover{background:#ffe9e9;border-color:var(--edge-danger, #e89090);}
 /* KPI 指标卡 */
 .stats-page .stat-cards{gap:16px;}
 .stats-page .stat-card{background:var(--surface,#fff);border:1px solid var(--border,#ececec);
@@ -85,7 +85,7 @@ table.cal td.cal-empty{background:var(--surface-2,#fafbfc);}
 .stats-page .hour-col:hover .hour-bar{transform:scaleY(1.06);filter:brightness(1.12);}
 /* 常搜词汇标签 */
 .stats-page .search-tag{background:#f3f7ff;background:color-mix(in srgb,var(--accent,#196ddd),#f3f7ff 86%);
-  border:1px solid #dbe7fb;border-color:color-mix(in srgb,var(--accent,#196ddd),#ffffff 70%);
+  border:1px solid var(--edge-info, #dbe7fb);border-color:color-mix(in srgb,var(--accent,#196ddd),var(--surface, #ffffff) 70%);
   border-radius:999px;padding:7px 14px;font-size:var(--type-sm, 13px);transition:transform .15s ease,box-shadow .15s ease;}
 .stats-page .search-tag:hover{transform:translateY(-2px);box-shadow:0 4px 10px rgba(20,30,50,.08);}
 .stats-page .search-tag a{color:var(--text,#333);font-weight:600;}

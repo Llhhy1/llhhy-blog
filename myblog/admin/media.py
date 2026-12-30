@@ -2,7 +2,7 @@
 # v4.14.0：媒体库从「扫目录」改为「查 media_asset 表 + 磁盘同步」，
 # 并新增分块上传（视频 500MB）、归档元数据编辑、云存储后端设置。
 from ._helpers import (_current_user_or_none, admin_required, log_audit,
-                       login_required, admin_bp)
+                       admin_bp)
 from flask import current_app, flash, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import or_
 from models import db, Post, MediaAsset, Album, AlbumItem, AlbumSection
@@ -18,7 +18,7 @@ import media_storage
 # ---------------------------------------------------------------- 上传（单发）
 
 @admin_bp.route("/upload", methods=["POST"])
-@login_required
+@admin_required
 def upload():
     """单请求上传（图片 ≤50MB / 视频 ≤16MB）。更大文件走 `/admin/upload/chunk/*`。
 
@@ -45,7 +45,7 @@ def upload():
 # ---------------------------------------------------------------- 上传（分块）
 
 @admin_bp.route("/upload/chunk/init", methods=["POST"])
-@login_required
+@admin_required
 def upload_chunk_init():
     """开一个分块会话。前端按返回的 `chunk_size` 切片，逐块 POST。"""
     body = request.get_json(silent=True) or {}
@@ -59,7 +59,7 @@ def upload_chunk_init():
 
 
 @admin_bp.route("/upload/chunk", methods=["POST"])
-@login_required
+@admin_required
 def upload_chunk_part():
     """接收第 N 块。**每块 8MB**，单请求耗时远低于 gunicorn 的 30s timeout。"""
     part = request.files.get("chunk")
@@ -73,7 +73,7 @@ def upload_chunk_part():
 
 
 @admin_bp.route("/upload/chunk/complete", methods=["POST"])
-@login_required
+@admin_required
 def upload_chunk_complete():
     """合并分块 → 复核大小与魔数 → 落盘/上云 → 登记。"""
     body = request.get_json(silent=True) or request.form
@@ -90,7 +90,7 @@ def upload_chunk_complete():
 
 
 @admin_bp.route("/upload/chunk/abort", methods=["POST"])
-@login_required
+@admin_required
 def upload_chunk_abort():
     """取消上传：删临时目录。前端在用户取消或重试前调用。"""
     body = request.get_json(silent=True) or request.form

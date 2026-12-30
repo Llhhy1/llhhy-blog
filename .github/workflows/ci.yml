@@ -57,10 +57,16 @@ jobs:
         #     alpha_composite（验证码、OG 图、媒体处理），未用 ImageMath，不可触发。
         #   - 到期：Pillow 发布含修复的版本（预计 13.1.0）后立即抬 requirements 的
         #     Pillow 下限并删掉本 --ignore-vuln 参数。
+        # v7.7.0 临时豁免 GHSA-g75f-g53v-794x（bleach 6.4.0，2026-12-30 披露，LOW）：
+        #   - 上游尚未发修复版：PyPI 最新仍为 6.4.0（last_affected 6.4.0），patched 未知。
+        #   - 触发条件：仅 bleach.linkify(..., parse_email=True) 的邮箱正则 CPU 消耗。
+        #     全仓库无 linkify 调用，clean_html() 只用 bleach.clean(白名单)；不可触发。
+        #   - 到期：bleach 发修复版后抬 requirements 的 bleach 下限并删本参数。
         run: |
           python -m pip install --upgrade pip pip-audit
           python -m pip_audit -r myblog/requirements.txt --progress-spinner off \
-            --ignore-vuln CVE-2026-137940
+            --ignore-vuln CVE-2026-137940 \
+            --ignore-vuln GHSA-g75f-g53v-794x
 
       - name: 发布公钥一致性
         # update.sh 内置的验签公钥是「更新链 fail-closed」的根锚点：
